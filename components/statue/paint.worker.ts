@@ -396,19 +396,19 @@ function pour() {
       splat(j, POUR * end.q * STEP, l, true);
     // Splash: droplets thrown outward and up from the impact.
     const speed = V0 - GRAVITY * tauHit;
-    const count = 1 + Math.floor(Math.random() * 3);
+    const count = 5 + Math.floor(Math.random() * 6); // mostly fine spray
     for (let s = 0; s < count && drops.length < MAX_DROPS; s++) {
       const ang = Math.random() * Math.PI * 2;
-      const out = (0.3 + Math.random() * 0.7) * speed * 0.13;
+      const out = (0.15 + Math.random() * 0.85) * speed * 0.12;
       drops.push({
         x: end.x + Math.cos(ang) * lastR * 1.1,
         y: y + 0.02,
         z: end.z + Math.sin(ang) * lastR * 1.1,
         vx: Math.cos(ang) * out + nrm[j * 3] * 0.15,
-        vy: 0.15 + Math.random() * speed * 0.16,
+        vy: 0.05 + Math.random() * speed * 0.14,
         vz: Math.sin(ang) * out + nrm[j * 3 + 2] * 0.15,
         l: [l[0], l[1], l[2]],
-        amt: Math.random() < 0.4 ? 0.004 : 0.0006,
+        amt: 0.00004 + 0.0012 * Math.pow(Math.random(), 4),
         from: j,
         age: 0,
       });

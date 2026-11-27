@@ -338,8 +338,11 @@ export function createStatueScene(
         drops[b + 2] + drops[b + 5] * dt
       );
       const speed = v.length();
-      const r = 0.004 + Math.cbrt(drops[b + 9]) * 0.09;
-      scale.set(r, r * (1 + Math.min(speed, 4) * 0.7), r);
+      // Real proportions: spray is a few millimetres, drips about half a centimetre on a 30 cm bust.
+      const r = 0.002 + Math.cbrt(drops[b + 9]) * 0.045;
+      // Big drips stretch into a trickle that breaks into drops; fine spray stays round.
+      const stretch = 0.25 + 1.4 * Math.min(1, drops[b + 9] / 0.01);
+      scale.set(r * 0.85, r * (1 + Math.min(speed, 4) * stretch), r * 0.85);
       if (speed > 1e-4) q.setFromUnitVectors(up, v.multiplyScalar(1 / speed));
       else q.identity();
       m.compose(p, q, scale);
