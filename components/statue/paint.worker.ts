@@ -1,46 +1,40 @@
 /// <reference lib="webworker" />
 // Paint simulation. Runs off the main thread so scrolling and input stay smooth.
 //
-// Pour: three continuous streams (red, yellow, blue) fall from above the frame.
-// Each stream is traced as a ballistic curve whose points left the source at
-// different times, so it bends when the source drifts and narrows as it speeds
-// up (same flow, faster fluid, thinner rope). Where it hits the statue it
-// deposits paint continuously and throws splash droplets.
+// Globs of red, yellow and blue paint are thrown at the statue from random
+// directions on real ballistic arcs. Where a glob lands it leaves a thick splat
+// shaped by the impact, and throws splash droplets along the surface.
 //
 // Surface: the mesh is a graph of vertices, each holding a paint thickness and a
-// colour stored as log reflectance. Paint above a thin film flows to lower
-// neighbours (steepest paths win, so it forms rivulets). Overhangs let heavy
-// paint fall as drops. Mixing is a volume-weighted average in log space, which
-// behaves like pigment: blue and yellow make green, not grey.
+// colour stored as log reflectance. Wet paint above a thin film flows to lower
+// neighbours (steepest paths win, so it forms rivulets) and slowly soaks in; the
+// film itself stays, so the statue keeps colouring in the longer you watch.
+// Overhangs let heavy paint fall as drips. Mixing is a volume-weighted average in
+// log space, which behaves like pigment: blue and yellow make green, not grey.
 
 import {
   DROP_STRIDE,
   GRAVITY,
+  KIND_DROP,
+  KIND_GLOB,
   MAX_DROPS,
   PAINT_STRIDE,
   PIGMENTS,
-  STREAM_COUNT,
-  STREAM_POINTS,
-  STREAM_STRIDE,
   type FromWorker,
   type ToWorker,
 } from './protocol';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 
-const FILM = 0.006; // paint that sticks to the surface
-const DRIP = 0.032; // thickness at which an overhang lets go
-const FLOW = 0.45; // share of the excess that moves per step
-const DRY = 0.99993; // slow loss so coverage reaches a steady state
+const FILM = 0.006; // paint that stays on the surface for good
+const DRIP = 0.03; // wet thickness at which an overhang lets go
+const FLOW = 0.4; // share of the wet excess that moves per step
+const SOAK = 0.992; // wet excess soaks in, so runs end and leave colour behind
 const MAXT = 0.05;
 const DISPLACE = 0.9; // must match the vertex shader
 const STEP = 1 / 30;
 const CELL = 0.02;
-const SOURCE_Y = 2.7; // above the frame: paint arrives from nowhere
-const V0 = 1.2; // initial fall speed
-const POUR = 2.6; // paint volume per second per stream
-const RADIUS_K = 0.15; // stream radius at unit speed
-const HISTORY = 240;
+const THROW_EVERY = 0.38; // mean seconds between globs
 
 const LOG_PIGMENTS = PIGMENTS.map(
   ([r, g, b]) => [Math.log(r), Math.log(g), Math.log(b)] as [number, number, number]
@@ -58,13 +52,8 @@ let LC: Float32Array;
 let outA: Float32Array;
 let inA: Float32Array;
 let inL: Float32Array;
+let targets: Uint32Array;
 const grid = new Map<number, number[]>();
-
-// Top-down height map of the statue, for finding where a stream lands.
-const HM = 220;
-const HM_MIN = -0.75;
-const HM_SIZE = 1.5;
-const heights = new Float32Array(HM * HM).fill(-1);
 
 type Drop = {
   x: number;
@@ -75,22 +64,19 @@ type Drop = {
   vz: number;
   l: [number, number, number];
   amt: number;
+  kind: number;
+  seed: number;
   from: number;
   age: number;
+  radius: number;
 };
 const drops: Drop[] = [];
 
 let running = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
-let t = 0;
-let tick = 0;
-const histX = new Float32Array(STREAM_COUNT * HISTORY);
-const histZ = new Float32Array(STREAM_COUNT * HISTORY);
-const histQ = new Float32Array(STREAM_COUNT * HISTORY);
-const streamBuf = new Float32Array(STREAM_COUNT * STREAM_POINTS * STREAM_STRIDE);
+let nextThrow = 0;
 const freePaint: Float32Array[] = [];
 const freeDrops: Float32Array[] = [];
-const freeStreams: Float32Array[] = [];
 
 const hash = (cx: number, cy: number, cz: number) =>
   (cx * 73856093) ^ (cy * 19349663) ^ (cz * 83492791);
@@ -129,7 +115,6 @@ function subdivide(p: Float32Array, ix: Uint32Array) {
 }
 
 function build(index: Uint32Array) {
-  // Vertex normals, for keeping paint slopes tangent to the surface.
   nrm = new Float32Array(N * 3);
   for (let i = 0; i < index.length; i += 3) {
     const a = index[i] * 3,
@@ -198,40 +183,25 @@ function build(index: Uint32Array) {
       for (let k = off[i]; k < off[i + 1]; k++) wDown[k] /= sum;
     }
   }
+  const t: number[] = [];
   for (let i = 0; i < N; i++) {
-    const x = pos[i * 3],
-      y = pos[i * 3 + 1],
-      z = pos[i * 3 + 2];
-    const key = hash(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL));
+    const key = hash(
+      Math.floor(pos[i * 3] / CELL),
+      Math.floor(pos[i * 3 + 1] / CELL),
+      Math.floor(pos[i * 3 + 2] / CELL)
+    );
     const list = grid.get(key);
     if (list) list.push(i);
     else grid.set(key, [i]);
-    const hx = Math.floor(((x - HM_MIN) / HM_SIZE) * HM),
-      hz = Math.floor(((z - HM_MIN) / HM_SIZE) * HM);
-    if (hx >= 0 && hx < HM && hz >= 0 && hz < HM && y > heights[hz * HM + hx])
-      heights[hz * HM + hx] = y;
+    // Anything above the base, facing outwards or up, can be a target.
+    if (pos[i * 3 + 1] > 0.22 && nrm[i * 3 + 1] > -0.4) t.push(i);
   }
-  // Fill pinholes in the height map.
-  const copy = heights.slice();
-  for (let z = 1; z < HM - 1; z++)
-    for (let x = 1; x < HM - 1; x++) {
-      let m = copy[z * HM + x];
-      for (let dz = -1; dz <= 1; dz++)
-        for (let dx = -1; dx <= 1; dx++) m = Math.max(m, copy[(z + dz) * HM + x + dx] - 0.004);
-      heights[z * HM + x] = m;
-    }
+  targets = new Uint32Array(t);
   A = new Float32Array(N);
   LC = new Float32Array(N * 3);
   outA = new Float32Array(N);
   inA = new Float32Array(N);
   inL = new Float32Array(N * 3);
-}
-
-function surfaceY(x: number, z: number) {
-  const hx = Math.floor(((x - HM_MIN) / HM_SIZE) * HM),
-    hz = Math.floor(((z - HM_MIN) / HM_SIZE) * HM);
-  if (hx < 0 || hx >= HM || hz < 0 || hz >= HM) return -1;
-  return heights[hz * HM + hx];
 }
 
 function nearest(x: number, y: number, z: number, r: number) {
@@ -267,152 +237,134 @@ function addPaint(i: number, amt: number, l: readonly [number, number, number]) 
   A[i] = na;
 }
 
-// Spread over the vertex and two rings of neighbours, heavier in the middle.
-const ring2 = new Set<number>();
-function splat(i: number, amt: number, l: readonly [number, number, number], wide = false) {
-  if (!wide) {
-    const share = amt * 0.4;
-    addPaint(i, share, l);
-    const n = off[i + 1] - off[i];
-    for (let k = off[i]; k < off[i + 1]; k++) addPaint(nbr[k], (amt - share) / n, l);
-    return;
-  }
-  ring2.clear();
-  for (let k = off[i]; k < off[i + 1]; k++) {
-    const j = nbr[k];
-    for (let q = off[j]; q < off[j + 1]; q++) ring2.add(nbr[q]);
-  }
-  ring2.delete(i);
-  for (let k = off[i]; k < off[i + 1]; k++) ring2.delete(nbr[k]);
-  const n1 = off[i + 1] - off[i];
-  addPaint(i, amt * 0.25, l);
-  for (let k = off[i]; k < off[i + 1]; k++) addPaint(nbr[k], (amt * 0.45) / n1, l);
-  const n2 = ring2.size || 1;
-  ring2.forEach((j) => addPaint(j, (amt * 0.3) / n2, l));
+/** A small speck: the vertex and its ring of neighbours. */
+function speck(i: number, thickness: number, l: readonly [number, number, number]) {
+  addPaint(i, thickness, l);
+  for (let k = off[i]; k < off[i + 1]; k++) addPaint(nbr[k], thickness * 0.5, l);
 }
 
-// Pour lands across the full width of the stream, heavier in the middle.
-const disc: number[] = [];
-const discW: number[] = [];
-function splatDisc(
-  x: number,
-  y: number,
-  z: number,
+/** A glob's splat: thick in the middle, thinning out, only on faces the glob hit. */
+function splatImpact(
+  hx: number,
+  hy: number,
+  hz: number,
+  dir: [number, number, number],
   radius: number,
-  amt: number,
+  peak: number,
   l: readonly [number, number, number]
 ) {
-  disc.length = 0;
-  discW.length = 0;
-  let total = 0;
-  const cx = Math.floor(x / CELL),
-    cy = Math.floor(y / CELL),
-    cz = Math.floor(z / CELL);
+  const cx = Math.floor(hx / CELL),
+    cy = Math.floor(hy / CELL),
+    cz = Math.floor(hz / CELL);
   const reach = Math.ceil(radius / CELL);
+  const r2 = radius * radius;
   for (let a = -reach; a <= reach; a++)
     for (let b = -reach; b <= reach; b++)
       for (let c = -reach; c <= reach; c++) {
         const list = grid.get(hash(cx + a, cy + b, cz + c));
         if (!list) continue;
         for (const i of list) {
-          if (nrm[i * 3 + 1] < -0.3) continue; // only surfaces the pour can reach
-          const dx = pos[i * 3] - x,
-            dz = pos[i * 3 + 2] - z,
-            dy = pos[i * 3 + 1] - y;
-          if (dy < -radius * 0.8) continue;
-          const d2 = (dx * dx + dz * dz) / (radius * radius);
+          const facing = nrm[i * 3] * dir[0] + nrm[i * 3 + 1] * dir[1] + nrm[i * 3 + 2] * dir[2];
+          if (facing > 0.2) continue; // the back side of a cap brim or an ear
+          const dx = pos[i * 3] - hx,
+            dy = pos[i * 3 + 1] - hy,
+            dz = pos[i * 3 + 2] - hz;
+          const d2 = (dx * dx + dy * dy + dz * dz) / r2;
           if (d2 >= 1) continue;
-          const w = 1 - d2;
-          disc.push(i);
-          discW.push(w);
-          total += w;
+          // Ragged edge, so splats are not perfect circles.
+          const ragged = 0.75 + 0.5 * Math.random();
+          addPaint(i, peak * Math.pow(1 - d2, 1.6) * ragged, l);
         }
       }
-  if (!total) return false;
-  for (let n = 0; n < disc.length; n++) addPaint(disc[n], (amt * discW[n]) / total, l);
-  return true;
 }
 
-// Each source wanders on its own slow path and pulses, so the pour never repeats.
-function source(k: number, time: number) {
-  const x = Math.sin(time * (0.21 + k * 0.06) + k * 2.1) * 0.19 + (k - 1) * 0.07;
-  const z = 0.04 + Math.sin(time * (0.15 + k * 0.05) + k) * 0.12;
-  const q = 1 + 0.35 * Math.sin(time * (0.7 + k * 0.23) + k * 1.7);
-  return { x, z, q };
+function spawn(d: Omit<Drop, 'age' | 'seed'>) {
+  if (drops.length >= MAX_DROPS) return;
+  drops.push({ ...d, age: 0, seed: Math.random() });
 }
 
-function recordSources() {
-  const h = tick % HISTORY;
-  for (let k = 0; k < STREAM_COUNT; k++) {
-    const s = source(k, t);
-    histX[k * HISTORY + h] = s.x;
-    histZ[k * HISTORY + h] = s.z;
-    histQ[k * HISTORY + h] = s.q;
+function throwGlob() {
+  // Pick a target the glob can actually see from where it comes from.
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const t = targets[Math.floor(Math.random() * targets.length)];
+    // From the sides, the front and above. Never from below or straight behind.
+    const theta = -0.15 * Math.PI + Math.random() * 1.3 * Math.PI; // z > 0 is the camera side
+    const up = 0.05 + Math.random() * 0.85;
+    const s = Math.sqrt(1 - up * up);
+    const d = [Math.cos(theta) * s, up, Math.sin(theta) * s] as const;
+    const facing = nrm[t * 3] * d[0] + nrm[t * 3 + 1] * d[1] + nrm[t * 3 + 2] * d[2];
+    if (facing < 0.25) continue;
+    const dist = 2.6;
+    const ox = pos[t * 3] + d[0] * dist,
+      oy = pos[t * 3 + 1] + d[1] * dist,
+      oz = pos[t * 3 + 2] + d[2] * dist;
+    const T = 0.55 + Math.random() * 0.35;
+    const l = LOG_PIGMENTS[Math.floor(Math.random() * LOG_PIGMENTS.length)];
+    spawn({
+      x: ox,
+      y: oy,
+      z: oz,
+      vx: (pos[t * 3] - ox) / T,
+      vy: (pos[t * 3 + 1] - oy - 0.5 * GRAVITY * T * T) / T,
+      vz: (pos[t * 3 + 2] - oz) / T,
+      l: [l[0], l[1], l[2]],
+      amt: 0.012 + Math.random() * 0.016,
+      kind: KIND_GLOB,
+      from: -1,
+      radius: 0.07 + Math.random() * 0.07,
+    });
+    return;
   }
 }
 
-function pastSource(k: number, tau: number) {
-  const back = Math.min(Math.round(tau / STEP), Math.min(tick, HISTORY - 1));
-  const h = (((tick - back) % HISTORY) + HISTORY) % HISTORY;
-  return { x: histX[k * HISTORY + h], z: histZ[k * HISTORY + h], q: histQ[k * HISTORY + h] };
-}
-
-const fallY = (tau: number) => SOURCE_Y - V0 * tau + 0.5 * GRAVITY * tau * tau;
-
-function pour() {
-  for (let k = 0; k < STREAM_COUNT; k++) {
-    // March down the stream to find where it lands.
-    let tauHit = 0;
-    let hit = false;
-    for (let tau = 0; tau < 1.6; tau += 0.004) {
-      const p = pastSource(k, tau);
-      const y = fallY(tau);
-      if (y <= surfaceY(p.x, p.z) || y < -0.05) {
-        tauHit = tau;
-        hit = y > -0.05;
-        break;
-      }
-      tauHit = tau;
-    }
-    for (let i = 0; i < STREAM_POINTS; i++) {
-      const tau = (tauHit * i) / (STREAM_POINTS - 1);
-      const p = pastSource(k, tau);
-      const v = V0 - GRAVITY * tau;
-      const b = (k * STREAM_POINTS + i) * STREAM_STRIDE;
-      streamBuf[b] = p.x;
-      streamBuf[b + 1] = fallY(tau);
-      streamBuf[b + 2] = p.z;
-      // Continuity: constant flow, faster fluid, thinner stream.
-      streamBuf[b + 3] = (RADIUS_K * Math.sqrt(p.q)) / Math.sqrt(v);
-    }
-    if (!hit) continue;
-    const end = pastSource(k, tauHit);
-    const y = fallY(tauHit);
-    const j = nearest(end.x, y, end.z, 0.08);
-    if (j < 0) continue;
-    const l = LOG_PIGMENTS[k];
-    const lastR = streamBuf[(k * STREAM_POINTS + STREAM_POINTS - 1) * STREAM_STRIDE + 3];
-    if (!splatDisc(end.x, y, end.z, lastR * 1.6, POUR * end.q * STEP, l))
-      splat(j, POUR * end.q * STEP, l, true);
-    // Splash: droplets thrown outward and up from the impact.
-    const speed = V0 - GRAVITY * tauHit;
-    const count = 5 + Math.floor(Math.random() * 6); // mostly fine spray
-    for (let s = 0; s < count && drops.length < MAX_DROPS; s++) {
-      const ang = Math.random() * Math.PI * 2;
-      const out = (0.15 + Math.random() * 0.85) * speed * 0.12;
-      drops.push({
-        x: end.x + Math.cos(ang) * lastR * 1.1,
-        y: y + 0.02,
-        z: end.z + Math.sin(ang) * lastR * 1.1,
-        vx: Math.cos(ang) * out + nrm[j * 3] * 0.15,
-        vy: 0.05 + Math.random() * speed * 0.14,
-        vz: Math.sin(ang) * out + nrm[j * 3 + 2] * 0.15,
-        l: [l[0], l[1], l[2]],
-        amt: 0.00004 + 0.0012 * Math.pow(Math.random(), 4),
-        from: j,
-        age: 0,
-      });
-    }
+function hitGlob(o: Drop, j: number) {
+  const speed = Math.hypot(o.vx, o.vy, o.vz) || 1;
+  const dir: [number, number, number] = [o.vx / speed, o.vy / speed, o.vz / speed];
+  splatImpact(pos[j * 3], pos[j * 3 + 1], pos[j * 3 + 2], dir, o.radius, o.amt, o.l);
+  // Splash: droplets skid along the surface and lift off it.
+  const nx = nrm[j * 3],
+    ny = nrm[j * 3 + 1],
+    nz = nrm[j * 3 + 2];
+  // Tangent basis at the hit.
+  let tx = -nz,
+    ty = 0,
+    tz = nx;
+  if (Math.hypot(tx, tz) < 0.1) {
+    tx = 1;
+    tz = 0;
+  }
+  const tl = Math.hypot(tx, ty, tz);
+  tx /= tl;
+  ty /= tl;
+  tz /= tl;
+  const bx = ny * tz - nz * ty,
+    by = nz * tx - nx * tz,
+    bz = nx * ty - ny * tx;
+  // Keep some of the glob's sideways momentum.
+  const vn = o.vx * nx + o.vy * ny + o.vz * nz;
+  const sx = (o.vx - vn * nx) * 0.35,
+    sy = (o.vy - vn * ny) * 0.35,
+    sz = (o.vz - vn * nz) * 0.35;
+  const count = 10 + Math.floor(Math.random() * 10);
+  for (let s = 0; s < count; s++) {
+    const ang = Math.random() * Math.PI * 2;
+    const out = speed * (0.12 + Math.random() * 0.3);
+    const lift = speed * (0.04 + Math.random() * 0.14);
+    const c = Math.cos(ang),
+      si = Math.sin(ang);
+    spawn({
+      x: pos[j * 3] + nx * 0.02 + (c * tx + si * bx) * o.radius * 0.5,
+      y: pos[j * 3 + 1] + ny * 0.02 + (c * ty + si * by) * o.radius * 0.5,
+      z: pos[j * 3 + 2] + nz * 0.02 + (c * tz + si * bz) * o.radius * 0.5,
+      vx: (c * tx + si * bx) * out + nx * lift + sx,
+      vy: (c * ty + si * by) * out + ny * lift + sy,
+      vz: (c * tz + si * bz) * out + nz * lift + sz,
+      l: o.l,
+      amt: 0.0008 + 0.009 * Math.pow(Math.random(), 3),
+      kind: KIND_DROP,
+      from: j,
+      radius: 0,
+    });
   }
 }
 
@@ -420,6 +372,7 @@ function moveDrops(dt: number) {
   for (let d = drops.length - 1; d >= 0; d--) {
     const o = drops[d];
     o.age += dt;
+    const glob = o.kind === KIND_GLOB;
     const speed = Math.hypot(o.vx, o.vy, o.vz);
     const steps = Math.max(1, Math.ceil((speed * dt) / (CELL * 0.5)));
     const h = dt / steps;
@@ -429,15 +382,33 @@ function moveDrops(dt: number) {
       o.x += o.vx * h;
       o.y += o.vy * h;
       o.z += o.vz * h;
-      if (o.age > 0.06 && o.y < 1.08) {
-        const j = nearest(o.x, o.y, o.z, 0.016);
-        if (j >= 0 && (j !== o.from || o.age > 0.3)) hit = j;
-      }
+      // Only look for the surface near the statue.
+      if (Math.abs(o.x) > 0.75 || Math.abs(o.z) > 0.75 || o.y > 1.12) continue;
+      if (o.age < 0.05) continue;
+      const j = nearest(o.x, o.y, o.z, glob ? 0.03 : 0.016);
+      if (j >= 0 && (j !== o.from || o.age > 0.3)) hit = j;
+    }
+    if (glob && hit < 0 && Math.random() < 0.25) {
+      // A glob sheds a few droplets as it flies.
+      spawn({
+        x: o.x,
+        y: o.y,
+        z: o.z,
+        vx: o.vx * 0.85 + (Math.random() - 0.5) * 0.3,
+        vy: o.vy * 0.85 + (Math.random() - 0.5) * 0.3,
+        vz: o.vz * 0.85 + (Math.random() - 0.5) * 0.3,
+        l: o.l,
+        amt: 0.0008 + Math.random() * 0.002,
+        kind: KIND_DROP,
+        from: -1,
+        radius: 0,
+      });
     }
     if (hit >= 0) {
-      splat(hit, o.amt, o.l);
+      if (glob) hitGlob(o, hit);
+      else speck(hit, o.amt, o.l);
       drops.splice(d, 1);
-    } else if (o.y < -0.05 || Math.abs(o.x) > 1.5 || Math.abs(o.z) > 1.5) drops.splice(d, 1);
+    } else if (o.y < -0.05 || Math.abs(o.x) > 4 || Math.abs(o.z) > 4) drops.splice(d, 1);
   }
 }
 
@@ -461,9 +432,9 @@ function flow() {
         inL[j * 3 + 1] += q * LC[i * 3 + 1];
         inL[j * 3 + 2] += q * LC[i * 3 + 2];
       }
-    } else if (A[i] > DRIP && drops.length < MAX_DROPS) {
+    } else if (ex > DRIP) {
       outA[i] = ex;
-      drops.push({
+      spawn({
         x: pos[i * 3],
         y: pos[i * 3 + 1] - 0.006,
         z: pos[i * 3 + 2],
@@ -472,8 +443,9 @@ function flow() {
         vz: 0,
         l: [LC[i * 3], LC[i * 3 + 1], LC[i * 3 + 2]],
         amt: ex,
+        kind: KIND_DROP,
         from: i,
-        age: 0,
+        radius: 0,
       });
     }
   }
@@ -482,15 +454,17 @@ function flow() {
     const na = keep + inA[i];
     if (inA[i] > 0)
       for (let c = 0; c < 3; c++) LC[i * 3 + c] = (LC[i * 3 + c] * keep + inL[i * 3 + c]) / na;
-    A[i] = na * DRY;
+    // Only wet paint soaks in. The film stays.
+    A[i] = na > FILM ? FILM + (na - FILM) * SOAK : na;
   }
 }
 
 function step() {
-  t += STEP;
-  tick++;
-  recordSources();
-  pour();
+  nextThrow -= STEP;
+  while (nextThrow <= 0) {
+    throwGlob();
+    nextThrow += -Math.log(1 - Math.random()) * THROW_EVERY; // random, like a crowd throwing
+  }
   moveDrops(STEP);
   flow();
 }
@@ -498,11 +472,9 @@ function step() {
 function post() {
   const paint = freePaint.pop();
   const dropBuf = freeDrops.pop();
-  const streams = freeStreams.pop();
-  if (!paint || !dropBuf || !streams) {
+  if (!paint || !dropBuf) {
     if (paint) freePaint.push(paint);
     if (dropBuf) freeDrops.push(dropBuf);
-    if (streams) freeStreams.push(streams);
     return; // main thread is still busy with the last frame
   }
   for (let i = 0; i < N; i++) {
@@ -550,11 +522,12 @@ function post() {
     dropBuf[b + 6] = o.l[0];
     dropBuf[b + 7] = o.l[1];
     dropBuf[b + 8] = o.l[2];
-    dropBuf[b + 9] = o.amt;
+    dropBuf[b + 9] = o.kind === KIND_GLOB ? o.radius : o.amt;
+    dropBuf[b + 10] = o.kind;
+    dropBuf[b + 11] = o.seed;
   }
-  streams.set(streamBuf);
-  const msg: FromWorker = { type: 'frame', paint, drops: dropBuf, dropCount: count, streams };
-  ctx.postMessage(msg, [paint.buffer, dropBuf.buffer, streams.buffer]);
+  const msg: FromWorker = { type: 'frame', paint, drops: dropBuf, dropCount: count };
+  ctx.postMessage(msg, [paint.buffer, dropBuf.buffer]);
 }
 
 function loop() {
@@ -575,9 +548,8 @@ ctx.onmessage = (e: MessageEvent<ToWorker>) => {
     for (let i = 0; i < 2; i++) {
       freePaint.push(new Float32Array(N * PAINT_STRIDE));
       freeDrops.push(new Float32Array(MAX_DROPS * DROP_STRIDE));
-      freeStreams.push(new Float32Array(streamBuf.length));
     }
-    // Warm start so the statue is already painted on first view.
+    // Warm start so the statue already has some colour on first view.
     for (let s = 0; s < msg.warmSeconds / STEP; s++) step();
     const geometry: FromWorker = { type: 'geometry', positions: pos.slice(), index: sub.index };
     ctx.postMessage(geometry);
@@ -589,6 +561,5 @@ ctx.onmessage = (e: MessageEvent<ToWorker>) => {
   } else if (msg.type === 'return') {
     if (msg.paint) freePaint.push(msg.paint);
     if (msg.drops) freeDrops.push(msg.drops);
-    if (msg.streams) freeStreams.push(msg.streams);
   }
 };

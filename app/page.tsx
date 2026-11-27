@@ -74,7 +74,6 @@ export default async function Home() {
                   LinkedIn
                 </a>
               </div>
-              <p className="text-sm text-muted">Needs visa sponsorship for the UK and EU.</p>
             </div>
             <StatueStage />
           </div>

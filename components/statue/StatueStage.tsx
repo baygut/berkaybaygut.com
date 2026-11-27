@@ -25,6 +25,58 @@ function canRunLive(): boolean {
   }
 }
 
+type ArMode = 'none' | 'quicklook' | 'sceneviewer';
+
+/** "View in AR" on phones: Quick Look (iOS, USDZ) or Scene Viewer (Android, GLB). Hidden elsewhere. */
+function ArLink() {
+  const [mode, setMode] = useState<ArMode>('none');
+  useEffect(() => {
+    if (document.createElement('a').relList.supports('ar')) setMode('quicklook');
+    else if (/android/i.test(navigator.userAgent)) setMode('sceneviewer');
+  }, []);
+  if (mode === 'none') return null;
+
+  const icon = (
+    <svg
+      aria-hidden="true"
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+    >
+      <path d="M12 2l9 5v10l-9 5-9-5V7z" />
+      <path d="M12 22V12M21 7l-9 5-9-5" />
+    </svg>
+  );
+  const className =
+    'absolute bottom-4 right-4 z-10 inline-flex h-12 items-center gap-2 border-2 border-ink bg-white px-3 text-sm font-semibold text-ink';
+
+  if (mode === 'quicklook') {
+    // Quick Look needs rel="ar" and an <img> as the link's first child.
+    return (
+      <a rel="ar" href="/me.usdz" className={className} aria-label="View the statue in AR">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/ar.svg" alt="" width={22} height={22} />
+        AR
+      </a>
+    );
+  }
+  const file = `${window.location.origin}/me.glb`;
+  const fallback = encodeURIComponent(window.location.href);
+  const href = `intent://arvr.google.com/scene-viewer/1.2?file=${encodeURIComponent(
+    file
+  )}&mode=ar_preferred&title=Berkay#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
+  return (
+    <a href={href} className={className} aria-label="View the statue in AR">
+      {icon}
+      AR
+    </a>
+  );
+}
+
 const INTENT_EVENTS = ['pointermove', 'pointerdown', 'scroll', 'keydown', 'touchstart'] as const;
 
 /**
@@ -37,6 +89,7 @@ const INTENT_EVENTS = ['pointermove', 'pointerdown', 'scroll', 'keydown', 'touch
 export default function StatueStage() {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<StatueScene | null>(null);
   const [status, setStatus] = useState<Status>('poster');
   const [running, setRunning] = useState(true);
@@ -44,7 +97,8 @@ export default function StatueStage() {
   useEffect(() => {
     const stage = stageRef.current;
     const canvas = canvasRef.current;
-    if (!stage || !canvas || !canRunLive()) return;
+    const overlay = overlayRef.current;
+    if (!stage || !canvas || !overlay || !canRunLive()) return;
 
     let cancelled = false;
     let idleId: number | undefined;
@@ -56,6 +110,7 @@ export default function StatueStage() {
           if (cancelled) return;
           sceneRef.current = createStatueScene(canvas, {
             modelUrl: '/me.glb',
+            overlay,
             onReady: () => {
               if (cancelled) return;
               sceneRef.current?.setRunning(true);
@@ -138,38 +193,30 @@ export default function StatueStage() {
       />
       <canvas
         ref={canvasRef}
-        aria-label="Interactive 3D bust of Berkay. Paint pours onto it continuously. Drag to rotate."
+        aria-label="Interactive 3D bust of Berkay, slowly covered in thrown paint. Drag to rotate."
         role="img"
         className={`absolute inset-0 h-full w-full cursor-grab touch-pan-y transition-opacity duration-700 active:cursor-grabbing ${
           live ? 'opacity-100' : 'opacity-0'
         }`}
       />
-      <span
+      {/* Paint that hits the glass. Decorative. */}
+      <canvas
+        ref={overlayRef}
         aria-hidden="true"
-        className="absolute left-0 top-0 z-10 h-16 w-16 bg-blue md:h-24 md:w-24"
+        className="pointer-events-none absolute inset-0 z-[5] h-full w-full"
       />
+      {/* Keyboard users can pause the animation (WCAG 2.2.2); the control only shows on focus. */}
       {live && (
-        <div className="absolute inset-x-4 bottom-4 z-10 flex flex-wrap items-center justify-between gap-2">
-          <span className="chip pointer-events-none">
-            <svg
-              aria-hidden="true"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M21 12a9 9 0 1 1-3-6.7" />
-              <path d="M21 4v5h-5" />
-            </svg>
-            Drag to rotate
-          </span>
-          <button type="button" className="chip" aria-pressed={!running} onClick={toggle}>
-            {running ? 'Pause paint' : 'Play paint'}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-pressed={!running}
+          className="chip sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20"
+        >
+          {running ? 'Pause animation' : 'Play animation'}
+        </button>
       )}
+      <ArLink />
     </div>
   );
 }
