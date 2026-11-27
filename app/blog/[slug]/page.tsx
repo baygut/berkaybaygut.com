@@ -1,117 +1,64 @@
-import React from 'react';
-import { getBlogPostBySlug } from '@/lib/actions';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Metadata } from 'next';
-import BlogContentRenderer from '@/components/BlogContentRenderer';
+import ReactMarkdown from 'react-markdown';
+import SiteFooter from '@/components/SiteFooter';
+import SiteHeader from '@/components/SiteHeader';
+import { formatDate, getPost, getPosts } from '@/lib/blog';
 
-interface BlogPostPageProps {
-  params: Promise<{
-    slug: string;
-  }>;
+type Props = { params: Promise<{ slug: string }> };
+
+export const dynamicParams = false;
+
+export async function generateStaticParams() {
+  return (await getPosts()).map((p) => ({ slug: p.slug }));
 }
 
-export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
-  const { slug } = await params;
-  const post = await getBlogPostBySlug(slug);
-
-  if (!post) {
-    return {
-      title: 'Post Not Found | Berkay Baygut',
-      description: 'The requested blog post could not be found.',
-    };
-  }
-
-  return {
-    title: `${post.title} | Berkay Baygut's Blog`,
-    description: post.excerpt,
-  };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const post = await getPost((await params).slug);
+  if (!post) return {};
+  return { title: post.title, description: post.excerpt };
 }
 
-export default async function BlogPostPage({ params }: BlogPostPageProps) {
-  const { slug } = await params; // Await the params to extract slug
-  const post = await getBlogPostBySlug(slug);
-
-  if (!post) {
-    notFound();
-  }
-
-  const formattedDate = new Date(post.published_at).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+export default async function BlogPost({ params }: Props) {
+  const post = await getPost((await params).slug);
+  if (!post) notFound();
 
   return (
-    <main className="min-h-screen bg-white">
-      <article className="container mx-auto px-4 py-16">
-        <div className="max-w-3xl mx-auto">
-          <div className="mb-8">
-            <Link
-              href="/blog"
-              className="text-[var(--color-blue)] font-bold text-2xl hover:text-[var(--color-red)] transition-colors"
-            >
-              ← Back to Blog
-            </Link>
-          </div>
-
-          <header className="mb-8">
-            <h1 className="text-4xl md:text-5xl font-bold mb-4">{post.title}</h1>
-            <div className="flex items-center text-gray-600 mb-6">
-              <time dateTime={new Date(post.published_at).toISOString()}>{formattedDate}</time>
-              {post.updated_at && post.updated_at !== post.published_at && (
-                <span className="ml-4 text-sm italic">
-                  (Updated:{' '}
-                  {new Date(post.updated_at).toLocaleDateString('en-US', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                  })}
-                  )
-                </span>
-              )}
-            </div>
-
-            {post.tags && post.tags.length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-8">
-                {post.tags.map((tag, index) => (
-                  <span
-                    key={index}
-                    className="text-sm bg-gray-200 px-3 py-1 rounded-full text-gray-700"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            <p className="text-xl text-gray-700 font-light italic border-l-4 border-gray-300 pl-4">
-              {post.excerpt}
-            </p>
-          </header>
-
-          <div className="prose prose-lg max-w-none">
-            <BlogContentRenderer content={post.content} />
-          </div>
-        </div>
-      </article>
-
-      <div className="container mx-auto px-4 py-8 mt-8 border-t">
-        <div className="max-w-3xl mx-auto flex justify-between items-center">
+    <>
+      <SiteHeader />
+      <main id="main" className="page pb-24 pt-10">
+        <article className="mx-auto max-w-[720px]">
           <Link
             href="/blog"
-            className="text-[var(--color-blue)] font-bold text-2xl hover:text-[var(--color-red)] transition-colors"
+            className="inline-flex min-h-[44px] items-center font-semibold hover:text-blue"
           >
-            ← Back to Blog
+            ← All writing
           </Link>
-          <Link
-            href="/"
-            className="text-[var(--color-blue)] font-bold text-2xl hover:text-[var(--color-red)] transition-colors"
-          >
-            Home
-          </Link>
-        </div>
-      </div>
-    </main>
+          <header className="mb-10 mt-6 border-b-2 border-ink pb-8">
+            <time dateTime={post.date} className="text-sm text-muted">
+              {formatDate(post.date)}
+            </time>
+            <h1 className="mt-3 font-display text-[36px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[48px]">
+              {post.title}
+            </h1>
+            <p className="mt-4 text-lg leading-relaxed text-[#444444]">{post.excerpt}</p>
+            {post.tags.length > 0 && (
+              <ul className="mt-5 flex flex-wrap gap-2" aria-label="Tags">
+                {post.tags.map((t) => (
+                  <li key={t} className="border border-ink px-2 py-0.5 text-xs">
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </header>
+          <div className="prose-bauhaus">
+            <ReactMarkdown>{post.content}</ReactMarkdown>
+          </div>
+        </article>
+      </main>
+      <SiteFooter />
+    </>
   );
 }

@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SNAKE — berkaybaygut.com</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0a;
+    --panel: #111111;
+    --border: #1e1e1e;
+    --accent: #c8f135;
+    --accent2: #f1c435;
+    --text: #e8e8e8;
+    --muted: #555;
+    --dead: #ff4545;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100dvh;
+    padding: 8px 12px;
+    gap: 0;
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 520px;
+    flex-shrink: 0;
+    padding: 4px 0 6px;
+  }
+
+  .logo-mark {
+    width: clamp(28px, 5vw, 36px);
+    height: clamp(28px, 5vw, 36px);
+    flex-shrink: 0;
+  }
+
+  .title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(22px, 5vw, 28px);
+    letter-spacing: 4px;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .score-box { text-align: right; }
+  .score-label {
+    font-size: clamp(8px, 1.5vw, 9px);
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .score-val {
+    font-size: clamp(18px, 4vw, 22px);
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    font-family: 'Bebas Neue', sans-serif;
+    letter-spacing: 2px;
+  }
+
+  /* ── Canvas ── */
+  .canvas-wrap {
+    position: relative;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    box-shadow: 0 0 40px rgba(200,241,53,0.07), inset 0 0 60px rgba(0,0,0,0.5);
+    flex-shrink: 0;
+  }
+
+  canvas { display: block; }
+
+  /* ── Overlay ── */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: rgba(10,10,10,0.88);
+    backdrop-filter: blur(4px);
+  }
+  .overlay.hidden { display: none; }
+
+  .overlay-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(32px, 10vw, 48px);
+    letter-spacing: 6px;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .overlay-title.dead { color: var(--dead); }
+
+  .overlay-sub {
+    font-size: clamp(8px, 2vw, 10px);
+    color: var(--muted);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .overlay-score {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(20px, 5vw, 28px);
+    color: var(--accent2);
+    letter-spacing: 3px;
+    display: none;
+  }
+  .overlay-score.show { display: block; }
+
+  .btn {
+    margin-top: 6px;
+    padding: clamp(8px, 2vw, 10px) clamp(18px, 5vw, 28px);
+    background: var(--accent);
+    color: #0a0a0a;
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(9px, 2vw, 11px);
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.96); background: #aed62e; }
+
+  /* ── Stats row ── */
+  .high-score-row {
+    display: flex;
+    gap: 20px;
+    font-size: clamp(8px, 1.8vw, 9px);
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    width: 100%;
+    max-width: 520px;
+    justify-content: center;
+    flex-shrink: 0;
+    padding: 5px 0;
+  }
+  .high-score-row span { color: var(--text); }
+
+  /* ── D-pad ── */
+  .controls {
+    display: grid;
+    grid-template-areas:
+      ". up ."
+      "left . right"
+      ". down .";
+    gap: 4px;
+    flex-shrink: 0;
+    padding: 4px 0 2px;
+  }
+
+  .dpad-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.1s, transform 0.08s;
+    border-radius: 4px;
+  }
+  .dpad-btn:active {
+    background: #1a1f0a;
+    transform: scale(0.92);
+    border-color: var(--accent);
+  }
+  .dpad-btn.up    { grid-area: up; }
+  .dpad-btn.left  { grid-area: left; }
+  .dpad-btn.right { grid-area: right; }
+  .dpad-btn.down  { grid-area: down; }
+</style>
+
+    <link rel="icon" href="/tools/snake.png">
+    <link rel="apple-touch-icon" href="/tools/snake.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="snake">
+    <meta name="theme-color" content="#0a0a0a">
+    <style>
+      ::-webkit-scrollbar { display: none; }
+      body { margin: 0; overflow-x: hidden; }
+    </style>
+  </head>
+<body>
+<div class="app" id="app">
+  <div class="header">
+    <svg class="logo-mark" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="36" height="36" fill="#0a0a0a" rx="6"/>
+      <rect x="5" y="6" width="4" height="24" fill="#c8f135"/>
+      <rect x="9" y="6" width="6" height="4" fill="#c8f135"/>
+      <rect x="15" y="10" width="4" height="4" fill="#c8f135"/>
+      <rect x="9" y="14" width="6" height="4" fill="#c8f135"/>
+      <rect x="15" y="18" width="4" height="4" fill="#c8f135"/>
+      <rect x="9" y="22" width="6" height="4" fill="#c8f135"/>
+      <rect x="20" y="6" width="3" height="24" fill="#f1c435" opacity="0.9"/>
+      <rect x="23" y="6" width="5" height="3" fill="#f1c435" opacity="0.9"/>
+      <rect x="28" y="9" width="3" height="4" fill="#f1c435" opacity="0.9"/>
+      <rect x="23" y="13" width="5" height="3" fill="#f1c435" opacity="0.9"/>
+      <rect x="28" y="16" width="3" height="4" fill="#f1c435" opacity="0.9"/>
+      <rect x="23" y="20" width="5" height="4" fill="#f1c435" opacity="0.9"/>
+      <rect x="29" y="29" width="4" height="4" fill="#f1c435"/>
+    </svg>
+    <div class="title">SNAKE</div>
+    <div class="score-box">
+      <div class="score-label">Score</div>
+      <div class="score-val" id="scoreDisplay">0</div>
+    </div>
+  </div>
+
+  <div class="canvas-wrap" id="canvasWrap">
+    <canvas id="gameCanvas"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="overlay-title" id="overlayTitle">SNAKE</div>
+      <div class="overlay-sub" id="overlaySub">swipe or use d-pad</div>
+      <div class="overlay-score" id="overlayScore"></div>
+      <button class="btn" id="startBtn">START GAME</button>
+    </div>
+  </div>
+
+  <div class="high-score-row">
+    BEST &nbsp;<span id="bestDisplay">0</span>
+    &nbsp;|&nbsp;
+    LEVEL &nbsp;<span id="levelDisplay">1</span>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="dpad-btn up"    id="btnUp">↑</button>
+    <button class="dpad-btn left"  id="btnLeft">←</button>
+    <button class="dpad-btn right" id="btnRight">→</button>
+    <button class="dpad-btn down"  id="btnDown">↓</button>
+  </div>
+</div>
+
+<script>
+  const canvas      = document.getElementById('gameCanvas');
+  const ctx         = canvas.getContext('2d');
+  const overlay     = document.getElementById('overlay');
+  const overlayTitle= document.getElementById('overlayTitle');
+  const overlaySub  = document.getElementById('overlaySub');
+  const overlayScore= document.getElementById('overlayScore');
+  const startBtn    = document.getElementById('startBtn');
+  const scoreDisplay= document.getElementById('scoreDisplay');
+  const bestDisplay = document.getElementById('bestDisplay');
+  const levelDisplay= document.getElementById('levelDisplay');
+  const controlsEl  = document.getElementById('controls');
+
+  const MIN_CELL = 14, MAX_CELL = 20;
+  let CELL, COLS, ROWS;
+  let snake, dir, nextDir, food, score, gameLoop, running, dead;
+
+  let best = parseInt(localStorage.getItem('snakeBest') || '0');
+  bestDisplay.textContent = best;
+
+  /* ── Layout measurement ───────────────────────────────── */
+  function getFixedHeights() {
+    // Measure everything except the canvas
+    const header   = document.querySelector('.header');
+    const statsRow = document.querySelector('.high-score-row');
+    const app      = document.getElementById('app');
+    const appStyle = getComputedStyle(app);
+    const pad      = parseFloat(appStyle.paddingTop) + parseFloat(appStyle.paddingBottom);
+
+    // d-pad: 3 rows of buttons
+    const btnSize  = getDpadBtnSize();
+    const dpadH    = btnSize * 3 + 4 * 2 + 4 * 2; // 3 rows + 2 gaps + padding
+
+    return {
+      header:  header.offsetHeight   + 6,  // +bottom padding
+      stats:   statsRow.offsetHeight + 10,
+      dpad:    dpadH,
+      padding: pad,
+    };
+  }
+
+  function getDpadBtnSize() {
+    // Scale d-pad buttons relative to screen width, clamped
+    return Math.max(44, Math.min(64, Math.floor(window.innerWidth * 0.14)));
+  }
+
+  function resize() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    // Apply dynamic d-pad button size
+    const btnSize = getDpadBtnSize();
+    controlsEl.style.gridTemplateColumns = `${btnSize}px ${btnSize}px ${btnSize}px`;
+    controlsEl.style.gridTemplateRows    = `${btnSize}px ${btnSize}px ${btnSize}px`;
+    document.querySelectorAll('.dpad-btn').forEach(b => {
+      b.style.fontSize = `${Math.round(btnSize * 0.36)}px`;
+    });
+
+    // Available space for canvas
+    const fixed = getFixedHeights();
+    const available = {
+      w: vw - 24,                               // horizontal padding
+      h: vh - fixed.header - fixed.stats - fixed.dpad - fixed.padding - 8,
+    };
+
+    // Pick a cell size that fills the space well
+    CELL = Math.max(MIN_CELL, Math.min(MAX_CELL, Math.floor(Math.min(available.w / 18, available.h / 14))));
+
+    COLS = Math.max(10, Math.floor(available.w / CELL));
+    ROWS = Math.max(8,  Math.floor(available.h / CELL));
+
+    // Cap canvas width so it doesn't exceed screen width
+    COLS = Math.min(COLS, Math.floor(vw / CELL));
+
+    canvas.width  = COLS * CELL;
+    canvas.height = ROWS * CELL;
+
+    if (!running) drawIdle();
+    else draw();
+  }
+
+  /* ── Game logic ───────────────────────────────────────── */
+  function randFood() {
+    const occupied = new Set(snake.map(s => `${s.x},${s.y}`));
+    let f;
+    do { f = { x: Math.floor(Math.random()*COLS), y: Math.floor(Math.random()*ROWS) }; }
+    while (occupied.has(`${f.x},${f.y}`));
+    return f;
+  }
+
+  function initGame() {
+    snake = [
+      {x: Math.floor(COLS/2),   y: Math.floor(ROWS/2)},
+      {x: Math.floor(COLS/2)-1, y: Math.floor(ROWS/2)},
+      {x: Math.floor(COLS/2)-2, y: Math.floor(ROWS/2)},
+    ];
+    dir = nextDir = {x:1, y:0};
+    score = 0;
+    dead  = false;
+    scoreDisplay.textContent = 0;
+    levelDisplay.textContent = 1;
+    food = randFood();
+  }
+
+  function getSpeed() {
+    return Math.max(60, 180 - (Math.floor(score/5)) * 15);
+  }
+
+  function tick() {
+    dir = {...nextDir};
+    const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
+
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) { endGame(); return; }
+    if (snake.some(s => s.x === head.x && s.y === head.y))             { endGame(); return; }
+
+    snake.unshift(head);
+
+    if (head.x === food.x && head.y === food.y) {
+      score++;
+      scoreDisplay.textContent = score;
+      if (score > best) {
+        best = score;
+        bestDisplay.textContent = best;
+        localStorage.setItem('snakeBest', best);
+      }
+      levelDisplay.textContent = Math.floor(score/5) + 1;
+      food = randFood();
+      clearInterval(gameLoop);
+      gameLoop = setInterval(tick, getSpeed());
+    } else {
+      snake.pop();
+    }
+    draw();
+  }
+
+  /* ── Rendering ────────────────────────────────────────── */
+  function drawGrid() {
+    ctx.fillStyle = '#191919';
+    for (let x = 0; x < COLS; x++)
+      for (let y = 0; y < ROWS; y++)
+        ctx.fillRect(x*CELL + CELL/2 - 1, y*CELL + CELL/2 - 1, 2, 2);
+  }
+
+  function draw() {
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    drawGrid();
+
+    // Food
+    const pulse = Math.sin(Date.now() / 250) * 1.5;
+    const fp = 3 + pulse;
+    ctx.fillStyle = '#f1c435';
+    ctx.shadowBlur = 18; ctx.shadowColor = '#f1c435';
+    ctx.fillRect(food.x*CELL + fp, food.y*CELL + fp, CELL - fp*2, CELL - fp*2);
+    ctx.shadowBlur = 0;
+
+    // Snake
+    snake.forEach((seg, i) => {
+      const alpha = 1 - (i / snake.length) * 0.45;
+      ctx.fillStyle  = dead ? `rgba(255,69,69,${alpha})` : `rgba(200,241,53,${alpha})`;
+      ctx.shadowColor= dead ? '#ff4545' : '#c8f135';
+      ctx.shadowBlur = i === 0 ? 14 : 4;
+      const pad = i === 0 ? 1 : 2;
+      ctx.fillRect(seg.x*CELL + pad, seg.y*CELL + pad, CELL - pad*2, CELL - pad*2);
+    });
+    ctx.shadowBlur = 0;
+
+    // Eyes
+    if (!dead && snake.length > 0) {
+      const h = snake[0];
+      ctx.fillStyle = '#0a0a0a';
+      if (dir.y === 0) {
+        ctx.fillRect(h.x*CELL + 4, h.y*CELL + 4, 3, 3);
+        ctx.fillRect(h.x*CELL + CELL - 7, h.y*CELL + 4, 3, 3);
+      } else {
+        ctx.fillRect(h.x*CELL + 3, h.y*CELL + 4, 3, 3);
+        ctx.fillRect(h.x*CELL + CELL - 6, h.y*CELL + 4, 3, 3);
+      }
+    }
+  }
+
+  function drawIdle() {
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    drawGrid();
+  }
+
+  /* ── Game flow ────────────────────────────────────────── */
+  function startGame() {
+    overlay.classList.add('hidden');
+    initGame();
+    running = true;
+    clearInterval(gameLoop);
+    gameLoop = setInterval(tick, getSpeed());
+  }
+
+  function endGame() {
+    dead = true;
+    draw();
+    clearInterval(gameLoop);
+    running = false;
+    setTimeout(() => {
+      overlayTitle.textContent = 'GAME OVER';
+      overlayTitle.className   = 'overlay-title dead';
+      overlaySub.textContent   = 'tap to play again';
+      overlayScore.textContent = 'SCORE: ' + score;
+      overlayScore.classList.add('show');
+      startBtn.textContent     = 'PLAY AGAIN';
+      overlay.classList.remove('hidden');
+    }, 400);
+  }
+
+  /* ── Input ────────────────────────────────────────────── */
+  document.addEventListener('keydown', e => {
+    if (!running) { if (e.code === 'Space' || e.code === 'Enter') startGame(); return; }
+    const map = {
+      ArrowUp:{x:0,y:-1}, ArrowDown:{x:0,y:1},
+      ArrowLeft:{x:-1,y:0}, ArrowRight:{x:1,y:0},
+      KeyW:{x:0,y:-1}, KeyS:{x:0,y:1}, KeyA:{x:-1,y:0}, KeyD:{x:1,y:0},
+    };
+    const d = map[e.code];
+    if (d) { e.preventDefault(); if (d.x !== -dir.x || d.y !== -dir.y) nextDir = d; }
+  });
+
+  function bindDpad(id, dx, dy) {
+    const btn = document.getElementById(id);
+    const go  = () => {
+      if (!running) { startGame(); return; }
+      if (dx !== -dir.x || dy !== -dir.y) nextDir = {x:dx, y:dy};
+    };
+    btn.addEventListener('touchstart', e => { e.preventDefault(); go(); }, {passive:false});
+    btn.addEventListener('mousedown', go);
+  }
+  bindDpad('btnUp', 0, -1); bindDpad('btnDown', 0, 1);
+  bindDpad('btnLeft', -1, 0); bindDpad('btnRight', 1, 0);
+
+  // Swipe
+  let tx, ty;
+  canvas.addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; e.preventDefault(); }, {passive:false});
+  canvas.addEventListener('touchend', e => {
+    if (!running) return;
+    const dx = e.changedTouches[0].clientX - tx;
+    const dy = e.changedTouches[0].clientY - ty;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+    const d = Math.abs(dx) > Math.abs(dy)
+      ? (dx > 0 ? {x:1,y:0} : {x:-1,y:0})
+      : (dy > 0 ? {x:0,y:1} : {x:0,y:-1});
+    if (d.x !== -dir.x || d.y !== -dir.y) nextDir = d;
+    e.preventDefault();
+  }, {passive:false});
+
+  startBtn.addEventListener('click', startGame);
+
+  // Debounced resize
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resize, 80);
+  });
+
+  // Initial layout — defer one frame so fonts/layout settle
+  requestAnimationFrame(() => { resize(); drawIdle(); });
+</script>
+<a href="/#playground" aria-label="Back to berkaybaygut.com" style="position:fixed;left:16px;bottom:16px;z-index:2147483647;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:600 20px/1 system-ui,sans-serif;text-decoration:none">&larr;</a>
+</body>
+</html>

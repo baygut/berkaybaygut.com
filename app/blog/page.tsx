@@ -1,58 +1,49 @@
-import React from 'react';
-import { getBlogPosts } from '@/lib/actions';
-import { BlogPost } from '@/types/api';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Metadata } from 'next';
-import { BlogPostCard } from '@/components/BlogSection';
+import Shape from '@/components/Shape';
+import SiteFooter from '@/components/SiteFooter';
+import SiteHeader from '@/components/SiteHeader';
+import { formatDate, getPosts } from '@/lib/blog';
 
 export const metadata: Metadata = {
-  title: 'Blog | Berkay Baygut',
-  description: 'Articles and thoughts on software development, technology, and more.',
+  title: 'Writing',
+  description: 'Notes and monthly recaps by Berkay Baygut.',
 };
 
-export default async function BlogIndexPage() {
-  const posts = await getBlogPosts()
-    .then((data) =>
-      Array.isArray(data) &&
-      data.every((item) => 'title' in item && 'excerpt' in item && 'slug' in item)
-        ? (data as BlogPost[])
-        : []
-    )
-    .catch(() => []);
-
+export default async function BlogIndex() {
+  const posts = await getPosts();
   return (
-    <main className="min-h-screen bg-white">
-      <div className="container mx-auto px-4 py-16">
-        <div className="mb-16">
-          <h1 className="text-5xl md:text-7xl font-bold mb-6 text-[var(--color-blue)]">Blog</h1>
-          <p className="text-xl text-gray-600 max-w-2xl">
-            Thoughts, learnings, and insights about software development, technology, and more.
-          </p>
+    <>
+      <SiteHeader />
+      <main id="main" className="page pb-24 pt-10">
+        <div className="mb-12 flex items-center gap-4">
+          <Shape kind="circle" size={28} />
+          <h1 className="section-title">Writing</h1>
         </div>
-
-        {posts.length === 0 ? (
-          <div className="text-center py-16">
-            <p className="text-2xl text-gray-500">No posts yet. Check back soon!</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {posts.map((post) => (
-              <BlogPostCard key={post.id} post={post} />
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="container mx-auto px-4 py-8 mt-8 border-t">
-        <div className="flex justify-between items-center">
-          <Link
-            href="/"
-            className="text-[var(--color-blue)] font-bold text-2xl hover:text-[var(--color-red)] transition-colors"
-          >
-            ← Back to Home
-          </Link>
-        </div>
-      </div>
-    </main>
+        <ul className="border-b-2 border-ink">
+          {posts.map((post) => (
+            <li key={post.slug} className="border-t-2 border-ink">
+              <Link
+                href={`/blog/${post.slug}`}
+                className="group grid gap-2 py-7 md:grid-cols-[180px_minmax(0,1fr)] md:gap-8"
+              >
+                <time dateTime={post.date} className="text-sm text-muted">
+                  {formatDate(post.date)}
+                </time>
+                <span>
+                  <span className="block font-display text-2xl font-bold leading-tight tracking-[-0.02em] group-hover:text-blue sm:text-3xl">
+                    {post.title}
+                  </span>
+                  <span className="mt-2 block max-w-2xl text-base leading-relaxed text-[#444444]">
+                    {post.excerpt}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </main>
+      <SiteFooter />
+    </>
   );
 }

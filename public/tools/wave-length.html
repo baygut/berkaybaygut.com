@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>WAVELENGTH</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #05050f;
+  --purple: #8b5cf6;
+  --cyan: #06b6d4;
+  --gold: #f59e0b;
+  --text: #f0f0ff;
+  --dim: rgba(240,240,255,0.35);
+  --border: rgba(255,255,255,0.08);
+  --t1: #a78bfa;
+  --t2: #22d3ee;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: 'DM Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse at 15% 15%, rgba(139,92,246,0.07) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(6,182,212,0.06) 0%, transparent 55%);
+  pointer-events: none; z-index: 0;
+}
+.phase { display: none; flex-direction: column; height: 100vh; position: relative; z-index: 1; }
+.phase.active { display: flex; }
+
+/* ── HEADER ── */
+.hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(5,5,15,0.85);
+  backdrop-filter: blur(12px);
+  flex-shrink: 0; z-index: 10; position: relative;
+}
+.logo {
+  font-family: 'Bebas Neue'; font-size: 1.7rem; letter-spacing: 0.2em;
+  background: linear-gradient(90deg, var(--purple), var(--cyan));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.scores { display: flex; gap: 8px; align-items: center; }
+.sc {
+  padding: 4px 14px; border-radius: 20px; border: 1px solid;
+  font-family: 'Bebas Neue'; font-size: 1rem; letter-spacing: 0.1em;
+  display: flex; gap: 8px; align-items: center;
+}
+.sc.t1 { border-color: var(--t1); color: var(--t1); }
+.sc.t2 { border-color: var(--t2); color: var(--t2); }
+.sc-num { font-size: 1.3rem; }
+.sc-vs { color: var(--dim); font-size: 0.75rem; }
+.lang-wrap { display: flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.lbtn {
+  font-family: 'Bebas Neue'; font-size: 0.85rem; letter-spacing: 0.12em;
+  padding: 4px 12px; border: none; background: transparent; color: var(--dim); cursor: pointer; transition: all 0.15s;
+}
+.lbtn.on { background: var(--purple); color: #fff; }
+
+/* ── BUTTONS ── */
+.btn {
+  font-family: 'Bebas Neue'; font-size: 1rem; letter-spacing: 0.12em;
+  padding: 10px 28px; border-radius: 5px; border: none; cursor: pointer;
+  transition: all 0.18s; display: inline-flex; align-items: center; gap: 8px;
+}
+.btn-purple {
+  background: linear-gradient(135deg, var(--purple), #7c3aed);
+  color: #fff; box-shadow: 0 0 20px rgba(139,92,246,0.3);
+}
+.btn-purple:hover { transform: translateY(-2px); box-shadow: 0 4px 30px rgba(139,92,246,0.5); }
+.btn-gold {
+  background: linear-gradient(135deg, var(--gold), #d97706);
+  color: #1a0500; box-shadow: 0 0 20px rgba(245,158,11,0.3);
+}
+.btn-gold:hover { transform: translateY(-2px); box-shadow: 0 4px 30px rgba(245,158,11,0.5); }
+.btn-ghost { background: transparent; color: var(--dim); border: 1px solid var(--border); }
+.btn-ghost:hover { border-color: var(--purple); color: var(--purple); }
+.btn-big { font-size: 1.3rem; padding: 14px 40px; }
+.btn-bonus {
+  font-family: 'Bebas Neue'; font-size: 1.4rem; letter-spacing: 0.1em;
+  padding: 16px 36px; border-radius: 8px; cursor: pointer;
+  transition: all 0.18s; border: 2px solid;
+}
+.btn-left  { background: rgba(139,92,246,0.1); border-color: var(--purple); color: var(--purple); }
+.btn-right { background: rgba(6,182,212,0.1);   border-color: var(--cyan);   color: var(--cyan); }
+.btn-left:hover  { background: rgba(139,92,246,0.3); transform: translateY(-2px); }
+.btn-right:hover { background: rgba(6,182,212,0.3);  transform: translateY(-2px); }
+
+/* ── START PHASE ── */
+#ph-start { align-items: center; justify-content: center; gap: 32px; }
+.big-title {
+  font-family: 'Bebas Neue'; font-size: clamp(3.5rem, 11vw, 7rem);
+  letter-spacing: 0.25em; text-align: center;
+  background: linear-gradient(135deg, var(--purple) 0%, var(--cyan) 50%, var(--purple) 100%);
+  background-size: 200%; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text; animation: shimmer 4s linear infinite;
+}
+@keyframes shimmer { to { background-position: 200% 0; } }
+.start-sub { color: var(--dim); font-size: 0.75rem; letter-spacing: 0.2em; text-transform: uppercase; text-align: center; }
+
+/* ── SPECTRUM / DIAL PHASE ── */
+#ph-spectrum { align-items: stretch; }
+.spec-body {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 16px; padding: 0 20px 10px;
+  position: relative;
+}
+.turn-tag {
+  font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase;
+  padding: 5px 14px; border-radius: 20px; border: 1px solid;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.turn-tag.t1 { border-color: var(--t1); color: var(--t1); background: rgba(167,139,250,0.08); }
+.turn-tag.t2 { border-color: var(--t2); color: var(--t2); background: rgba(34,211,238,0.08); }
+.turn-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: blink 1.4s infinite; }
+@keyframes blink { 0%,100% { opacity:1 } 50% { opacity:0.3 } }
+
+.dial-wrap {
+  width: 100%; max-width: 760px; position: relative;
+  flex-shrink: 0;
+}
+.dial-wrap svg { width: 100%; display: block; touch-action: none; }
+
+/* Labels outside dial */
+.spec-labels {
+  width: 100%; max-width: 760px;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: 0 10px; margin-top: -6px;
+}
+.spec-lbl {
+  font-family: 'Bebas Neue'; font-size: clamp(1rem, 3vw, 1.5rem);
+  letter-spacing: 0.12em; text-align: center; max-width: 120px;
+  line-height: 1.1;
+}
+.spec-lbl.left { color: var(--t1); }
+.spec-lbl.right { color: var(--t2); }
+
+.dial-actions {
+  display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center;
+}
+
+/* ── PEEK OVERLAY ── */
+#peek-overlay {
+  display: none; position: fixed; inset: 0; z-index: 500;
+  background: rgba(3,3,12,0.97);
+  flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+}
+#peek-overlay.show { display: flex; }
+.peek-title {
+  font-family: 'Bebas Neue'; font-size: 1.2rem; letter-spacing: 0.25em;
+  color: var(--purple); text-transform: uppercase;
+}
+.peek-dial-wrap { width: min(500px, 90vw); }
+.peek-dial-wrap svg { width: 100%; display: block; }
+.peek-labels { width: min(500px, 90vw); display: flex; justify-content: space-between; padding: 0 8px; margin-top: -4px; }
+.peek-lbl { font-family: 'Bebas Neue'; font-size: 1.1rem; letter-spacing: 0.1em; }
+.peek-lbl.left { color: var(--t1); }
+.peek-lbl.right { color: var(--t2); }
+.peek-hint { color: var(--dim); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; }
+
+/* ── BONUS PHASE ── */
+#ph-bonus { align-items: center; justify-content: center; gap: 28px; }
+.bonus-prompt {
+  font-family: 'Bebas Neue'; font-size: clamp(1.2rem, 4vw, 2rem);
+  letter-spacing: 0.1em; text-align: center; color: var(--dim);
+}
+.bonus-team {
+  font-family: 'Bebas Neue'; font-size: clamp(1.5rem, 5vw, 2.5rem);
+  letter-spacing: 0.12em; text-align: center;
+}
+.bonus-btns { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+
+/* ── REVEAL PHASE ── */
+#ph-reveal { align-items: stretch; }
+.reveal-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 0 16px 10px; }
+.score-display {
+  text-align: center;
+}
+.score-pts {
+  font-family: 'Bebas Neue'; font-size: clamp(3rem, 10vw, 5.5rem);
+  letter-spacing: 0.05em; line-height: 1;
+}
+.score-pts.pts4 { color: var(--gold); text-shadow: 0 0 30px rgba(245,158,11,0.6); }
+.score-pts.pts3 { color: var(--purple); text-shadow: 0 0 30px rgba(139,92,246,0.5); }
+.score-pts.pts2 { color: var(--cyan); text-shadow: 0 0 20px rgba(6,182,212,0.4); }
+.score-pts.pts0 { color: var(--dim); }
+.score-label { font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); margin-top: 2px; }
+.bonus-result { font-size: 0.8rem; letter-spacing: 0.1em; color: var(--gold); margin-top: 4px; }
+
+.reveal-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+</style>
+
+    <link rel="icon" href="/tools/wave-length.png">
+    <link rel="apple-touch-icon" href="/tools/wave-length.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="wave-length">
+    <meta name="theme-color" content="#0a0a0a">
+    <style>
+      ::-webkit-scrollbar { display: none; }
+      body { margin: 0; overflow-x: hidden; }
+    </style>
+  </head>
+<body>
+
+<!-- ══ START ══ -->
+<div class="phase active" id="ph-start">
+  <div class="hdr">
+    <div class="logo">Wavelength</div>
+    <div class="lang-wrap">
+      <button class="lbtn on" id="lbtn-en" onclick="setLang('en')">EN</button>
+      <button class="lbtn" id="lbtn-tr" onclick="setLang('tr')">TR</button>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;position:relative;z-index:1">
+    <div class="big-title" id="start-title">WAVELENGTH</div>
+    <div class="start-sub" id="start-sub">a spectrum guessing game · 2 teams</div>
+    <div class="scores" style="gap:16px">
+      <div class="sc t1"><span class="sc-name" id="s-n1">TEAM 1</span><span class="sc-num" id="s-s1">0</span></div>
+      <div class="sc-vs">—</div>
+      <div class="sc t2"><span class="sc-name" id="s-n2">TEAM 2</span><span class="sc-num" id="s-s2">0</span></div>
+    </div>
+    <button class="btn btn-purple btn-big" onclick="startRound()" id="btn-start-round">START ROUND</button>
+    <button class="btn btn-ghost" onclick="resetGame()" id="btn-reset">RESET SCORES</button>
+  </div>
+</div>
+
+<!-- ══ SPECTRUM / GUESS ══ -->
+<div class="phase" id="ph-spectrum">
+  <div class="hdr">
+    <div class="logo">Wavelength</div>
+    <div class="scores">
+      <div class="sc t1"><span class="sc-name" id="h-n1">TEAM 1</span><span class="sc-num" id="h-s1">0</span></div>
+      <div class="sc-vs">—</div>
+      <div class="sc t2"><span class="sc-name" id="h-n2">TEAM 2</span><span class="sc-num" id="h-s2">0</span></div>
+    </div>
+  </div>
+  <div class="spec-body">
+    <div class="turn-tag t1" id="turn-tag">
+      <div class="turn-dot"></div>
+      <span id="turn-text">TEAM 1 — PSYCHIC'S TURN</span>
+    </div>
+    <div class="dial-wrap" id="dial-main-wrap">
+      <svg id="dial-main" viewBox="0 0 760 380" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="spec-labels">
+      <div class="spec-lbl left" id="lbl-left">—</div>
+      <div class="spec-lbl right" id="lbl-right">—</div>
+    </div>
+    <div class="dial-actions" id="dial-actions">
+      <button class="btn btn-purple" onclick="openPeek()" id="btn-peek">👁 PSYCHIC: PEEK AT TARGET</button>
+      <button class="btn btn-gold" onclick="startGuessing()" id="btn-start-guess">▶ START GUESSING</button>
+    </div>
+    <div id="guess-actions" style="display:none;flex-direction:column;align-items:center;gap:10px">
+      <div style="font-size:0.7rem;letter-spacing:0.15em;color:var(--dim);text-transform:uppercase" id="guess-hint">Drag the needle · Guessing team only</div>
+      <button class="btn btn-gold btn-big" onclick="goReveal()" id="btn-reveal">REVEAL</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ BONUS ══ -->
+<div class="phase" id="ph-bonus">
+  <div class="hdr"><div class="logo">Wavelength</div></div>
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:20px;z-index:1;position:relative">
+    <div class="bonus-team" id="bonus-team-name">TEAM 2</div>
+    <div class="bonus-prompt" id="bonus-prompt">Is the target to the LEFT or RIGHT of the needle?</div>
+    <div class="bonus-btns">
+      <button class="btn-bonus btn-left" onclick="submitBonus('left')" id="btn-bl">← LEFT</button>
+      <button class="btn-bonus btn-right" onclick="submitBonus('right')" id="btn-br">RIGHT →</button>
+    </div>
+    <button class="btn btn-ghost" onclick="submitBonus(null)" id="btn-skip-bonus">SKIP BONUS</button>
+  </div>
+</div>
+
+<!-- ══ REVEAL ══ -->
+<div class="phase" id="ph-reveal">
+  <div class="hdr">
+    <div class="logo">Wavelength</div>
+    <div class="scores">
+      <div class="sc t1"><span class="sc-name" id="r-n1">TEAM 1</span><span class="sc-num" id="r-s1">0</span></div>
+      <div class="sc-vs">—</div>
+      <div class="sc t2"><span class="sc-name" id="r-n2">TEAM 2</span><span class="sc-num" id="r-s2">0</span></div>
+    </div>
+  </div>
+  <div class="reveal-body">
+    <div class="dial-wrap" id="dial-reveal-wrap">
+      <svg id="dial-reveal" viewBox="0 0 760 380" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="spec-labels">
+      <div class="spec-lbl left" id="r-lbl-l">—</div>
+      <div class="spec-lbl right" id="r-lbl-r">—</div>
+    </div>
+    <div class="score-display">
+      <div class="score-pts" id="score-pts">—</div>
+      <div class="score-label" id="score-lbl">points for the psychic team</div>
+      <div class="bonus-result" id="bonus-result"></div>
+    </div>
+    <div class="reveal-actions">
+      <button class="btn btn-purple btn-big" onclick="nextRound()" id="btn-next">NEXT ROUND</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PEEK OVERLAY ══ -->
+<div id="peek-overlay">
+  <div class="peek-title" id="peek-title">🔒 PSYCHIC ONLY</div>
+  <div class="peek-dial-wrap">
+    <svg id="dial-peek" viewBox="0 0 500 260" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+  <div class="peek-labels">
+    <span class="peek-lbl left" id="pk-l">—</span>
+    <span class="peek-lbl right" id="pk-r">—</span>
+  </div>
+  <div class="peek-hint" id="peek-hint">Memorise the target, then close</div>
+  <button class="btn btn-purple" onclick="closePeek()" id="btn-close-peek">✓ GOT IT</button>
+</div>
+
+<script>
+// ── SPECTRUMS ──────────────────────────────────────────────────────────────────
+const SPECTRUMS = {
+  en: [
+    ['HOT','COLD'],['GOOD','EVIL'],['FAST','SLOW'],['BIG','SMALL'],['LOUD','QUIET'],
+    ['OLD','YOUNG'],['BEAUTIFUL','UGLY'],['SMART','FOOLISH'],['FAMOUS','UNKNOWN'],
+    ['EXPENSIVE','CHEAP'],['SERIOUS','FUNNY'],['DANGEROUS','SAFE'],['COMPLEX','SIMPLE'],
+    ['HEALTHY','TOXIC'],['DARK','BRIGHT'],['STRONG','WEAK'],['HAPPY','SAD'],
+    ['NATURAL','ARTIFICIAL'],['RARE','COMMON'],['LUCKY','CURSED'],['ANCIENT','FUTURISTIC'],
+    ['BRAVE','COWARDLY'],['SWEET','BITTER'],['CLEAN','FILTHY'],['WILD','TAME'],
+    ['SOFT','HARD'],['RICH','POOR'],['REAL','FICTIONAL'],['RELAXING','STRESSFUL'],['WET','DRY'],
+  ],
+  tr: [
+    ['SICAK','SOĞUK'],['İYİ','KÖTÜ'],['HIZLI','YAVAŞ'],['BÜYÜK','KÜÇÜK'],['GÜRÜLTÜLÜ','SESSİZ'],
+    ['YAŞLI','GENÇ'],['GÜZEL','ÇİRKİN'],['ZEKİ','APTAL'],['ÜNLÜ','BİLİNMEYEN'],
+    ['PAHALI','UCUZ'],['CİDDİ','KOMİK'],['TEHLİKELİ','GÜVENLİ'],['KARMAŞIK','BASİT'],
+    ['SAĞLIKLI','ZARALI'],['KARANLIK','AYDINLIK'],['GÜÇLÜ','ZAYIF'],['MUTLU','MUTSUZ'],
+    ['DOĞAL','YAPAY'],['NADİR','YAYGIN'],['ŞANŞLI','LANETLI'],['ESKİ','YENİ'],
+    ['CESUR','KORKAK'],['TATLI','ACI'],['TEMİZ','KİRLİ'],['VAHŞI','EVCIL'],
+    ['YUMUŞAK','SERT'],['ZENGİN','FAKIR'],['GERÇEK','HAYALI'],['RAHATLATİCİ','GERGİN'],['ISLAK','KURU'],
+  ],
+};
+
+// ── I18N ──────────────────────────────────────────────────────────────────────
+const I18N = {
+  en: {
+    startSub: 'a spectrum guessing game · 2 teams',
+    startRound: 'START ROUND',
+    reset: 'RESET SCORES',
+    peek: '👁 PSYCHIC: PEEK AT TARGET',
+    startGuess: '▶ START GUESSING',
+    guessHint: 'Drag the needle · Guessing team only',
+    reveal: 'REVEAL',
+    nextRound: 'NEXT ROUND',
+    psychicTurn: (t) => `${t} — PSYCHIC'S TURN`,
+    guessTurn: (t) => `${t} — GUESSING`,
+    bonusPrompt: 'Is the target to the LEFT or RIGHT of the needle?',
+    bonusTeamLabel: (t) => `${t}: BONUS GUESS`,
+    bonusLeft: '← LEFT',
+    bonusRight: 'RIGHT →',
+    skipBonus: 'SKIP BONUS',
+    bonusCorrect: '+1 BONUS POINT!',
+    bonusWrong: 'Bonus missed.',
+    scoreLbl: 'points for the psychic team',
+    peekTitle: '🔒 PSYCHIC ONLY',
+    peekHint: 'Memorise the target, then close',
+    gotIt: '✓ GOT IT',
+    team1: 'TEAM 1',
+    team2: 'TEAM 2',
+  },
+  tr: {
+    startSub: 'spektrum tahmin oyunu · 2 takım',
+    startRound: 'TUR BAŞLAT',
+    reset: 'SKOR SIFIRLA',
+    peek: '👁 AJAN: HEDEFİ GÖR',
+    startGuess: '▶ TAHMİNE BAŞLA',
+    guessHint: 'Oku sürükle · Sadece tahmin eden takım',
+    reveal: 'AÇIKLA',
+    nextRound: 'SONRAKI TUR',
+    psychicTurn: (t) => `${t} — AJAN TURU`,
+    guessTurn: (t) => `${t} — TAHMİN EDİYOR`,
+    bonusPrompt: 'Hedef okun SAĞında mı SOLUNDA mı?',
+    bonusTeamLabel: (t) => `${t}: BONUS TAHMİN`,
+    bonusLeft: '← SOL',
+    bonusRight: 'SAĞ →',
+    skipBonus: 'BONUSU ATLA',
+    bonusCorrect: '+1 BONUS PUAN!',
+    bonusWrong: 'Bonus kaçırıldı.',
+    scoreLbl: 'ajan takımı için puan',
+    peekTitle: '🔒 SADECE AJAN',
+    peekHint: 'Hedefi ezberle, sonra kapat',
+    gotIt: '✓ ANLADIM',
+    team1: 'TAKIM 1',
+    team2: 'TAKIM 2',
+  },
+};
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let lang = 'en';
+let tx = () => I18N[lang];
+let scores = [0, 0]; // team 0 and team 1
+let psychicTeam = 0; // 0 or 1 (alternates)
+let targetPos = 50;
+let needlePos = 50;
+let currentSpectrum = ['', ''];
+let usedSpectrums = [];
+let isDragging = false;
+let isGuessPhase = false;
+let bonusVote = null;
+
+// ── DIAL MATH ─────────────────────────────────────────────────────────────────
+function posToAngle(pos) { return Math.PI * (1 - pos / 100); }
+function arcPt(cx, cy, r, pos) {
+  const a = posToAngle(pos);
+  return { x: cx + r * Math.cos(a), y: cy - r * Math.sin(a) };
+}
+function bandPath(cx, cy, rO, rI, p1, p2) {
+  const a = arcPt(cx, cy, rO, p1), b = arcPt(cx, cy, rO, p2);
+  const c = arcPt(cx, cy, rI, p2), d = arcPt(cx, cy, rI, p1);
+  const lg = (p2 - p1) > 50 ? 1 : 0;
+  return `M${a.x},${a.y} A${rO},${rO} 0 ${lg} 0 ${b.x},${b.y} L${c.x},${c.y} A${rI},${rI} 0 ${lg} 1 ${d.x},${d.y} Z`;
+}
+function clientToPos(svg, clientX, clientY) {
+  const vb = svg.viewBox.baseVal;
+  const rect = svg.getBoundingClientRect();
+  const cx = vb.width / 2, cy = vb.height * (vb.width === 760 ? 1.02 : 1.06);
+  const sx = (clientX - rect.left) * (vb.width / rect.width);
+  const sy = (clientY - rect.top) * (vb.height / rect.height);
+  let angle = Math.atan2(cy - sy, sx - cx);
+  if (angle < 0) angle = (sx - cx) >= 0 ? 0 : Math.PI;
+  angle = Math.max(0, Math.min(Math.PI, angle));
+  return Math.max(2, Math.min(98, (1 - angle / Math.PI) * 100));
+}
+function calcScore(needle, target) {
+  const d = Math.abs(needle - target);
+  if (d <= 5)  return 4;
+  if (d <= 12) return 3;
+  if (d <= 20) return 2;
+  return 0;
+}
+
+// ── DRAW DIAL ─────────────────────────────────────────────────────────────────
+function drawDial(svgEl, opts = {}) {
+  const vb = svgEl.viewBox.baseVal;
+  const W = vb.width, H = vb.height;
+  const cx = W / 2, cy = H * (W === 760 ? 1.02 : 1.06);
+  const rO = W === 760 ? 370 : 245;
+  const rI = W === 760 ? 220 : 145;
+  const { target, needle, showZones, showNeedle } = opts;
+
+  svgEl.innerHTML = '';
+
+  // Defs / glow filter
+  svgEl.innerHTML = `<defs>
+    <filter id="glow-${svgEl.id}" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glow2-${svgEl.id}" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>`;
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const mk = (tag, attrs) => {
+    const el = document.createElementNS(ns, tag);
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    svgEl.appendChild(el);
+    return el;
+  };
+
+  // Background arc (miss zone)
+  mk('path', { d: bandPath(cx, cy, rO, rI, 0, 100), fill: 'rgba(255,255,255,0.04)', stroke: 'rgba(255,255,255,0.07)', 'stroke-width': '1' });
+
+  // Score zone bands (shown on reveal, or as hidden target on peek)
+  if (showZones && target !== undefined) {
+    const t = target;
+    // 2pt zones
+    [[Math.max(0,t-20),Math.max(0,t-12)],[Math.min(100,t+12),Math.min(100,t+20)]].forEach(([a,b]) => {
+      if (a < b) mk('path', { d: bandPath(cx, cy, rO, rI, a, b), fill: 'rgba(6,182,212,0.28)', stroke: 'rgba(6,182,212,0.5)', 'stroke-width': '1.5', filter: `url(#glow-${svgEl.id})` });
+    });
+    // 3pt zones
+    [[Math.max(0,t-12),Math.max(0,t-5)],[Math.min(100,t+5),Math.min(100,t+12)]].forEach(([a,b]) => {
+      if (a < b) mk('path', { d: bandPath(cx, cy, rO, rI, a, b), fill: 'rgba(139,92,246,0.45)', stroke: 'rgba(139,92,246,0.7)', 'stroke-width': '1.5', filter: `url(#glow-${svgEl.id})` });
+    });
+    // 4pt bullseye
+    mk('path', { d: bandPath(cx, cy, rO, rI, Math.max(0,t-5), Math.min(100,t+5)), fill: 'rgba(245,158,11,0.65)', stroke: 'rgba(245,158,11,0.9)', 'stroke-width': '2', filter: `url(#glow2-${svgEl.id})` });
+    // Target tick
+    const tp = arcPt(cx, cy, rO + 8, t);
+    const ti = arcPt(cx, cy, rI - 8, t);
+    mk('line', { x1: tp.x, y1: tp.y, x2: ti.x, y2: ti.y, stroke: '#f59e0b', 'stroke-width': '3', filter: `url(#glow2-${svgEl.id})` });
+  }
+
+  // Outer ring
+  const leftEnd = arcPt(cx, cy, rO, 0), rightEnd = arcPt(cx, cy, rO, 100);
+  mk('path', { d: `M${leftEnd.x},${leftEnd.y} A${rO},${rO} 0 0 0 ${rightEnd.x},${rightEnd.y}`, fill: 'none', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': '2' });
+
+  // Inner ring
+  const lI = arcPt(cx, cy, rI, 0), rIE = arcPt(cx, cy, rI, 100);
+  mk('path', { d: `M${lI.x},${lI.y} A${rI},${rI} 0 0 0 ${rIE.x},${rIE.y}`, fill: 'none', stroke: 'rgba(255,255,255,0.07)', 'stroke-width': '1' });
+
+  // Tick marks every 10%
+  for (let p = 10; p <= 90; p += 10) {
+    const outer = arcPt(cx, cy, rO + 6, p);
+    const inner = arcPt(cx, cy, rO - 2, p);
+    mk('line', { x1: outer.x, y1: outer.y, x2: inner.x, y2: inner.y, stroke: 'rgba(255,255,255,0.15)', 'stroke-width': '1' });
+  }
+  // Center mark at 50%
+  const cO = arcPt(cx, cy, rO + 10, 50), cI = arcPt(cx, cy, rO - 5, 50);
+  mk('line', { x1: cO.x, y1: cO.y, x2: cI.x, y2: cI.y, stroke: 'rgba(255,255,255,0.3)', 'stroke-width': '2' });
+
+  // Needle
+  if (showNeedle && needle !== undefined) {
+    const nTip = arcPt(cx, cy, rO + 14, needle);
+    const nBase = arcPt(cx, cy, rI - 10, needle);
+    mk('line', { x1: cx, y1: cy, x2: nTip.x, y2: nTip.y, stroke: 'rgba(255,255,255,0.12)', 'stroke-width': '2' });
+    mk('line', { x1: nBase.x, y1: nBase.y, x2: nTip.x, y2: nTip.y, stroke: '#fff', 'stroke-width': '3', 'stroke-linecap': 'round', filter: `url(#glow-${svgEl.id})` });
+    mk('circle', { cx: nTip.x, cy: nTip.y, r: '7', fill: '#fff', filter: `url(#glow2-${svgEl.id})` });
+    mk('circle', { cx, cy, r: '10', fill: '#fff', 'fill-opacity': '0.15', stroke: '#fff', 'stroke-width': '1.5', 'stroke-opacity': '0.4' });
+  }
+}
+
+// ── DRAG / TOUCH ──────────────────────────────────────────────────────────────
+function setupDrag(svgEl) {
+  const move = (e) => {
+    if (!isDragging || !isGuessPhase) return;
+    e.preventDefault();
+    const t = e.touches ? e.touches[0] : e;
+    needlePos = clientToPos(svgEl, t.clientX, t.clientY);
+    drawDial(svgEl, { needle: needlePos, showNeedle: true });
+  };
+  const start = (e) => {
+    if (!isGuessPhase) return;
+    isDragging = true;
+    move(e);
+  };
+  const end = () => { isDragging = false; };
+  svgEl.addEventListener('mousedown', start);
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', end);
+  svgEl.addEventListener('touchstart', start, { passive: false });
+  window.addEventListener('touchmove', move, { passive: false });
+  window.addEventListener('touchend', end);
+}
+setupDrag(document.getElementById('dial-main'));
+
+// ── LANG ──────────────────────────────────────────────────────────────────────
+function setLang(l) {
+  lang = l;
+  document.getElementById('lbtn-en').classList.toggle('on', l === 'en');
+  document.getElementById('lbtn-tr').classList.toggle('on', l === 'tr');
+  usedSpectrums = [];
+  applyStaticText();
+}
+function applyStaticText() {
+  const t = tx();
+  document.getElementById('start-sub').textContent = t.startSub;
+  document.getElementById('btn-start-round').textContent = t.startRound;
+  document.getElementById('btn-reset').textContent = t.reset;
+  document.getElementById('btn-peek').textContent = t.peek;
+  document.getElementById('btn-start-guess').textContent = t.startGuess;
+  document.getElementById('guess-hint').textContent = t.guessHint;
+  document.getElementById('btn-reveal').textContent = t.reveal;
+  document.getElementById('btn-next').textContent = t.nextRound;
+  document.getElementById('peek-title').textContent = t.peekTitle;
+  document.getElementById('peek-hint').textContent = t.peekHint;
+  document.getElementById('btn-close-peek').textContent = t.gotIt;
+  document.getElementById('btn-bl').textContent = t.bonusLeft;
+  document.getElementById('btn-br').textContent = t.bonusRight;
+  document.getElementById('btn-skip-bonus').textContent = t.skipBonus;
+  document.getElementById('score-lbl').textContent = t.scoreLbl;
+  const names = [t.team1, t.team2];
+  ['s-n1','s-n2','h-n1','h-n2','r-n1','r-n2'].forEach((id, i) => {
+    document.getElementById(id).textContent = names[i % 2];
+  });
+}
+function updateScoreDisplays() {
+  ['s-s1','h-s1','r-s1'].forEach(id => document.getElementById(id).textContent = scores[0]);
+  ['s-s2','h-s2','r-s2'].forEach(id => document.getElementById(id).textContent = scores[1]);
+}
+function teamName(i) { return tx()[i === 0 ? 'team1' : 'team2']; }
+
+// ── PHASE MANAGEMENT ─────────────────────────────────────────────────────────
+function showPhase(id) {
+  document.querySelectorAll('.phase').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ── GAME FLOW ─────────────────────────────────────────────────────────────────
+function startRound() {
+  // Pick spectrum
+  const pool = SPECTRUMS[lang];
+  if (usedSpectrums.length >= pool.length) usedSpectrums = [];
+  let idx;
+  do { idx = Math.floor(Math.random() * pool.length); } while (usedSpectrums.includes(idx));
+  usedSpectrums.push(idx);
+  currentSpectrum = pool[idx];
+
+  // Pick target (avoid very edges)
+  targetPos = 10 + Math.random() * 80;
+  needlePos = 50;
+  isGuessPhase = false;
+  bonusVote = null;
+
+  // Set labels
+  document.getElementById('lbl-left').textContent = currentSpectrum[0];
+  document.getElementById('lbl-right').textContent = currentSpectrum[1];
+
+  // Turn tag
+  const tag = document.getElementById('turn-tag');
+  const cls = psychicTeam === 0 ? 't1' : 't2';
+  tag.className = `turn-tag ${cls}`;
+  document.getElementById('turn-text').textContent = tx().psychicTurn(teamName(psychicTeam));
+
+  // Show actions
+  document.getElementById('dial-actions').style.display = 'flex';
+  document.getElementById('guess-actions').style.display = 'none';
+
+  // Draw dial (no needle, no zones)
+  drawDial(document.getElementById('dial-main'), { showNeedle: false, showZones: false });
+
+  updateScoreDisplays();
+  showPhase('ph-spectrum');
+}
+
+function openPeek() {
+  const svg = document.getElementById('dial-peek');
+  const vb = svg.viewBox.baseVal;
+  const cx = vb.width / 2, cy = vb.height * 1.06;
+  drawDial(svg, { target: targetPos, showZones: true, showNeedle: false });
+  document.getElementById('pk-l').textContent = currentSpectrum[0];
+  document.getElementById('pk-r').textContent = currentSpectrum[1];
+  document.getElementById('peek-overlay').classList.add('show');
+}
+
+function closePeek() {
+  document.getElementById('peek-overlay').classList.remove('show');
+}
+
+function startGuessing() {
+  isGuessPhase = true;
+  needlePos = 50;
+  // Update turn tag to guessing team
+  const guessingTeam = 1 - psychicTeam;
+  const tag = document.getElementById('turn-tag');
+  tag.className = `turn-tag ${guessingTeam === 0 ? 't1' : 't2'}`;
+  document.getElementById('turn-text').textContent = tx().guessTurn(teamName(guessingTeam));
+  // Show guess UI
+  document.getElementById('dial-actions').style.display = 'none';
+  document.getElementById('guess-actions').style.display = 'flex';
+  drawDial(document.getElementById('dial-main'), { needle: needlePos, showNeedle: true, showZones: false });
+}
+
+function goReveal() {
+  // Show bonus phase
+  const bonusTeam = psychicTeam; // opposing team = could go either way; in official rules it's the opposing team
+  document.getElementById('bonus-team-name').textContent = tx().bonusTeamLabel(teamName(bonusTeam));
+  document.getElementById('bonus-team-name').className = `bonus-team ${bonusTeam === 0 ? '' : ''}`;
+  document.getElementById('bonus-prompt').textContent = tx().bonusPrompt;
+  showPhase('ph-bonus');
+}
+
+function submitBonus(vote) {
+  bonusVote = vote;
+  // Calculate score
+  const pts = calcScore(needlePos, targetPos);
+  scores[psychicTeam] += pts;
+
+  // Bonus: if opposing team guessed correctly
+  let bonusEarned = false;
+  if (vote !== null) {
+    const actualLeft = targetPos < needlePos;
+    if ((vote === 'left' && actualLeft) || (vote === 'right' && !actualLeft)) {
+      scores[1 - psychicTeam] += 1;
+      bonusEarned = true;
+    }
+  }
+
+  // Draw reveal dial
+  drawDial(document.getElementById('dial-reveal'), {
+    target: targetPos, needle: needlePos, showZones: true, showNeedle: true
+  });
+  document.getElementById('r-lbl-l').textContent = currentSpectrum[0];
+  document.getElementById('r-lbl-r').textContent = currentSpectrum[1];
+
+  // Score display
+  const spEl = document.getElementById('score-pts');
+  spEl.textContent = `${pts} PTS`;
+  spEl.className = `score-pts pts${pts}`;
+  document.getElementById('bonus-result').textContent =
+    vote === null ? '' : (bonusEarned ? tx().bonusCorrect : tx().bonusWrong);
+
+  updateScoreDisplays();
+  showPhase('ph-reveal');
+}
+
+function nextRound() {
+  psychicTeam = 1 - psychicTeam;
+  showPhase('ph-start');
+  updateScoreDisplays();
+}
+
+function resetGame() {
+  scores = [0, 0];
+  psychicTeam = 0;
+  usedSpectrums = [];
+  updateScoreDisplays();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+applyStaticText();
+updateScoreDisplays();
+</script>
+<a href="/#playground" aria-label="Back to berkaybaygut.com" style="position:fixed;left:16px;bottom:16px;z-index:2147483647;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:600 20px/1 system-ui,sans-serif;text-decoration:none">&larr;</a>
+</body>
+</html>
