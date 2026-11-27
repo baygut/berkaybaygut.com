@@ -5,6 +5,6 @@ export interface WordDescription {
 
 export interface WordDescriptionListProps {
   words: WordDescription[];
-  accentColor?: "blue" | "yellow" | "red";
-  textColor?: "black" | "white";
+  accentColor?: 'blue' | 'yellow' | 'red';
+  textColor?: 'black' | 'white';
 }

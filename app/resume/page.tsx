@@ -1,78 +1,60 @@
-import { getContactInfo } from '@/lib/actions';
-import { Metadata } from 'next';
-import Link from 'next/link';
+import type { Metadata } from 'next';
+import Shape from '@/components/Shape';
+import SiteFooter from '@/components/SiteFooter';
+import SiteHeader from '@/components/SiteHeader';
+import { site } from '@/content/site';
 
 export const metadata: Metadata = {
-  title: 'Resume | Berkay Baygut',
-  description: "View Berkay Baygut's resume.",
+  title: 'Resume',
+  description: `${site.name}'s resume: ${site.description}`,
 };
 
-/**
- * Converts any Google Drive URL into a preview-embeddable URL.
- * Leaves non-Google-Drive URLs unchanged.
- */
-function toEmbedUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-    const isGoogleDriveHost =
-      parsed.hostname === 'drive.google.com' || parsed.hostname === 'docs.google.com';
-    if (!isGoogleDriveHost) return url;
-
-    // Extract file ID from path (/file/d/<id>/...) or query param (?id=<id>)
-    const pathMatch = parsed.pathname.match(/\/file\/d\/([^/]+)/);
-    const fileId = pathMatch?.[1] ?? parsed.searchParams.get('id');
-
-    if (!fileId) return url;
-    return `https://drive.google.com/file/d/${fileId}/preview`;
-  } catch {
-    return url;
-  }
-}
-
-export default async function ResumePage() {
-  const contactInfo = await getContactInfo().catch(() => ({
-    contactItems: [],
-    socialLinks: [],
-    resumeUrl: null,
-  }));
-
-  const rawUrl = contactInfo.resumeUrl;
-  const embedUrl = rawUrl ? toEmbedUrl(rawUrl) : null;
-
+export default function ResumePage() {
   return (
-    <main className="min-h-screen bg-[#f5f5f5] flex flex-col">
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-4xl md:text-5xl font-bold text-[var(--color-blue)]">Resume</h1>
-          <Link
-            href="/"
-            className="text-[var(--color-blue)] font-bold text-lg hover:text-[var(--color-red)] transition-colors"
-          >
-            ← Back to Home
-          </Link>
-        </div>
-      </div>
-
-      <div className="flex-1 container mx-auto px-4 pb-8">
-        {embedUrl ? (
-          <iframe
-            src={embedUrl}
-            className="w-full rounded-lg shadow-lg"
-            style={{ height: '85vh', border: 'none' }}
-            title="Resume"
-          />
-        ) : (
-          <div className="flex flex-col items-center justify-center py-24 text-center">
-            <p className="text-2xl text-gray-500 mb-6">Resume is not available at the moment.</p>
-            <Link
-              href="/"
-              className="text-[var(--color-blue)] font-bold text-lg hover:text-[var(--color-red)] transition-colors"
-            >
-              ← Back to Home
-            </Link>
+    <>
+      <SiteHeader />
+      <main id="main" className="page pb-24 pt-10">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
+          <div className="flex items-center gap-4">
+            <Shape kind="square" size={28} />
+            <h1 className="section-title">Resume</h1>
           </div>
-        )}
-      </div>
-    </main>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={site.resumePdf}
+              download="Berkay-Baygut-Resume.pdf"
+              className="btn lift bg-blue text-white"
+            >
+              Download PDF
+            </a>
+            <a href={site.resumePdf} target="_blank" rel="noreferrer" className="btn lift bg-white">
+              Open in new tab
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </div>
+        </div>
+
+        <div className="border-2 border-ink bg-white">
+          {/* Browsers with a PDF viewer show it inline. Others (most phones) get the links. */}
+          <object
+            data={`${site.resumePdf}#view=FitH`}
+            type="application/pdf"
+            aria-label={`${site.name}'s resume (PDF)`}
+            className="block h-[85vh] min-h-[640px] w-full"
+          >
+            <div className="flex flex-col items-start gap-4 p-8">
+              <p className="text-lg">Your browser can’t show the PDF here.</p>
+              <a href={site.resumePdf} className="btn lift bg-blue text-white">
+                Open the resume (PDF)
+              </a>
+            </div>
+          </object>
+        </div>
+        <p className="mt-4 text-sm text-muted">
+          Built from LaTeX in the site’s repository, so this is always the current version.
+        </p>
+      </main>
+      <SiteFooter />
+    </>
   );
 }

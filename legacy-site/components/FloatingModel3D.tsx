@@ -1,12 +1,12 @@
-"use client";
+'use client';
 
-import { AnimatePresence, motion } from "framer-motion";
-import Image from "next/image";
-import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from 'framer-motion';
+import Image from 'next/image';
+import { useEffect, useState } from 'react';
 
 const FloatingModel3D = ({
-  imagePath = "/profile-image.png",
-  heroSectionId = "hero-section",
+  imagePath = '/profile-image.png',
+  heroSectionId = 'hero-section',
 }: {
   imagePath?: string;
   heroSectionId?: string;
@@ -22,15 +22,15 @@ const FloatingModel3D = ({
       }
     };
 
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener('scroll', handleScroll);
     // Initial check
     handleScroll();
 
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
   }, [heroSectionId]);
 
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -45,13 +45,7 @@ const FloatingModel3D = ({
         >
           <div className="bg-white border-2 border-black rounded-full w-20 h-20 shadow-lg flex flex-col items-center justify-center overflow-hidden">
             <div className="relative h-12 w-12 mb-1">
-              <Image
-                src={imagePath}
-                alt="Profile"
-                fill
-                className="object-cover"
-                priority
-              />
+              <Image src={imagePath} alt="Profile" fill className="object-cover" priority />
             </div>
           </div>
         </motion.div>

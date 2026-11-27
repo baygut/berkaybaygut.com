@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CODENAMES</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Courier+Prime:wght@400;700&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #c0392b;
+    --blue: #1a4a8a;
+    --neutral: #8b7355;
+    --neutral-light: #a0896a;
+    --black-card: #2c2c2c;
+    --bg: #f5f0e8;
+    --bg2: #ede8dc;
+    --text-dark: #1a1a1a;
+    --text-mid: #4a4a4a;
+    --gold: #c9a84c;
+    --card-border: #c8bfa8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text-dark);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9998;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 24px;
+    background: var(--text-dark);
+    border-bottom: 3px solid var(--gold);
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.4rem;
+    letter-spacing: 0.12em;
+    color: var(--gold);
+    text-shadow: 2px 2px 0 #000;
+  }
+
+  .score-board { display: flex; gap: 16px; align-items: center; }
+
+  .score-team {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px 18px;
+    border-radius: 4px;
+    min-width: 80px;
+  }
+  .score-team.red { background: var(--red); }
+  .score-team.blue { background: var(--blue); }
+
+  .score-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    color: rgba(255,255,255,0.7);
+  }
+
+  .score-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    color: #fff;
+    line-height: 1;
+  }
+
+  .turn-indicator {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem;
+    letter-spacing: 0.1em;
+    padding: 8px 20px;
+    border-radius: 4px;
+    color: #fff;
+    transition: background 0.3s;
+  }
+  .turn-indicator.red { background: var(--red); }
+  .turn-indicator.blue { background: var(--blue); }
+
+  .header-btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  .btn {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1rem;
+    letter-spacing: 0.1em;
+    padding: 7px 18px;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-new { background: var(--gold); color: #1a1a1a; }
+  .btn-new:hover { background: #e0b85a; transform: translateY(-1px); }
+
+  .btn-spymaster {
+    background: transparent;
+    color: var(--gold);
+    border: 1.5px solid var(--gold);
+  }
+  .btn-spymaster:hover { background: rgba(201,168,76,0.12); }
+  .btn-spymaster.active { background: var(--gold); color: #1a1a1a; }
+
+  .btn-end-turn {
+    background: transparent;
+    color: rgba(201,168,76,0.7);
+    border: 1.5px solid rgba(201,168,76,0.5);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 0.95rem;
+    letter-spacing: 0.1em;
+    padding: 7px 18px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-end-turn:hover { border-color: var(--gold); color: var(--gold); background: rgba(201,168,76,0.08); }
+
+  .lang-toggle {
+    display: flex;
+    border: 1.5px solid rgba(201,168,76,0.45);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .lang-btn {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 0.9rem;
+    letter-spacing: 0.14em;
+    padding: 6px 14px;
+    border: none;
+    background: transparent;
+    color: rgba(201,168,76,0.45);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .lang-btn.active { background: var(--gold); color: #1a1a1a; }
+  .lang-btn:not(.active):hover { background: rgba(201,168,76,0.1); color: var(--gold); }
+
+  /* ── GRID ── */
+  .grid-wrapper {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    max-width: 840px;
+    width: 100%;
+  }
+
+  .card {
+    aspect-ratio: 1.6 / 1;
+    border-radius: 5px;
+    border: 2px solid var(--card-border);
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.18s;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+  }
+  .card:hover:not(.revealed) {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.13);
+    border-color: var(--gold);
+  }
+  .card-word {
+    font-family: 'Courier Prime', monospace;
+    font-size: clamp(0.58rem, 1.4vw, 0.88rem);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-align: center;
+    padding: 5px;
+    color: var(--text-dark);
+    transition: color 0.3s;
+    position: relative;
+    z-index: 1;
+    word-break: break-word;
+    hyphens: auto;
+  }
+
+  /* Spymaster view */
+  .card.spy-red { border-color: var(--red); background: rgba(192,57,43,0.07); }
+  .card.spy-blue { border-color: var(--blue); background: rgba(26,74,138,0.07); }
+  .card.spy-black { border-color: #333; background: rgba(26,26,26,0.08); }
+  .card.spy-neutral { border-color: var(--neutral); background: rgba(139,115,85,0.06); }
+  .card.spy-red .card-word { color: var(--red); }
+  .card.spy-blue .card-word { color: var(--blue); }
+  .card.spy-black .card-word { color: var(--black-card); }
+  .card.spy-neutral .card-word { color: var(--neutral); }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 5px; right: 5px;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .card.spy-red::before { background: var(--red); opacity: 1; }
+  .card.spy-blue::before { background: var(--blue); opacity: 1; }
+  .card.spy-black::before { background: #111; opacity: 1; }
+  .card.spy-neutral::before { background: var(--neutral); opacity: 1; }
+
+  /* Revealed */
+  .card.revealed { cursor: default; transform: none !important; box-shadow: none; }
+  .card.revealed .card-word { color: #fff; }
+  .card.revealed-red { background: var(--red); border-color: var(--red); }
+  .card.revealed-blue { background: var(--blue); border-color: var(--blue); }
+  .card.revealed-neutral { background: var(--neutral-light); border-color: var(--neutral-light); }
+  .card.revealed-black { background: var(--black-card); border-color: var(--black-card); }
+
+  @keyframes flipIn {
+    0% { transform: scaleX(0); }
+    100% { transform: scaleX(1); }
+  }
+  .card.flipping { animation: flipIn 0.28s ease-in-out; }
+
+  /* ── RESULT FLASH ── */
+  .result-flash-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .result-flash-bg.active { display: flex; }
+
+  .result-flash {
+    border-radius: 10px;
+    padding: 32px 52px;
+    text-align: center;
+    animation: flashPop 0.3s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  }
+
+  @keyframes flashPop {
+    from { transform: scale(0.7); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  @keyframes flashFade {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0; transform: scale(1.06); }
+  }
+  .result-flash.fading { animation: flashFade 0.4s ease-in forwards; }
+
+  .result-flash-icon {
+    font-size: 3.2rem;
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  .result-flash-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.4rem;
+    letter-spacing: 0.1em;
+    color: #fff;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .result-flash-sub {
+    font-size: 0.78rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.75);
+    display: block;
+  }
+
+  .result-flash.hit { background: #27ae60; }
+  .result-flash.miss { background: #7f4040; }
+  .result-flash.neutral-reveal { background: var(--neutral); }
+  .result-flash.assassin { background: var(--black-card); border: 2px solid #555; }
+
+  /* ── WIN OVERLAY ── */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 400;
+    align-items: center;
+    justify-content: center;
+  }
+  .overlay.active { display: flex; }
+
+  .overlay-box {
+    background: var(--bg);
+    border: 3px solid var(--gold);
+    border-radius: 8px;
+    padding: 40px 60px;
+    text-align: center;
+    max-width: 480px;
+    width: 90%;
+    animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0.85); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .overlay-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3rem;
+    letter-spacing: 0.1em;
+    margin-bottom: 12px;
+  }
+  .overlay-title.red { color: var(--red); }
+  .overlay-title.blue { color: var(--blue); }
+
+  .overlay-sub {
+    font-size: 0.85rem;
+    color: var(--text-mid);
+    letter-spacing: 0.08em;
+    margin-bottom: 28px;
+  }
+
+  .btn-play-again {
+    background: var(--text-dark);
+    color: var(--gold);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.2rem;
+    letter-spacing: 0.12em;
+    padding: 12px 36px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-play-again:hover { background: #333; transform: translateY(-2px); }
+
+  /* ── LOG ── */
+  .log-bar {
+    background: var(--text-dark);
+    padding: 7px 24px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    overflow-x: auto;
+    min-height: 36px;
+  }
+  .log-label { font-size: 0.7rem; color: rgba(255,255,255,0.3); letter-spacing: 0.08em; white-space: nowrap; }
+  .log-entry {
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    padding: 2px 10px;
+    border-radius: 2px;
+    white-space: nowrap;
+  }
+  .log-entry.log-red { background: rgba(192,57,43,0.3); color: #e8948e; }
+  .log-entry.log-blue { background: rgba(26,74,138,0.3); color: #7aacdb; }
+  .log-entry.log-black { background: rgba(50,50,50,0.6); color: #ccc; }
+  .log-entry.log-neutral { background: rgba(139,115,85,0.25); color: #c2a87a; }
+
+  .log-spacer { margin-left: auto; }
+
+  @media (max-width: 600px) {
+    .logo { font-size: 1.8rem; }
+    .grid { gap: 6px; }
+    .card-word { font-size: 0.55rem; }
+    .overlay-box { padding: 28px 24px; }
+    .turn-indicator { font-size: 0.85rem; padding: 7px 12px; }
+  }
+</style>
+
+    <link rel="icon" href="/tools/codenames.png">
+    <link rel="apple-touch-icon" href="/tools/codenames.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="CODENAMES">
+    <meta name="theme-color" content="#0a0a0a">
+    <style>
+      ::-webkit-scrollbar { display: none; }
+      body { margin: 0; overflow-x: hidden; }
+    </style>
+  </head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">Codenames</div>
+  <div class="score-board">
+    <div class="score-team red">
+      <div class="score-label" id="lbl-red">KIRMIZI</div>
+      <div class="score-num" id="score-red">9</div>
+    </div>
+    <div class="turn-indicator" id="turn-indicator">—</div>
+    <div class="score-team blue">
+      <div class="score-label" id="lbl-blue">MAVİ</div>
+      <div class="score-num" id="score-blue">8</div>
+    </div>
+  </div>
+  <div class="header-btns">
+    <div class="lang-toggle">
+      <button class="lang-btn active" id="lang-tr" onclick="setLang('tr')">TR</button>
+      <button class="lang-btn" id="lang-en" onclick="setLang('en')">EN</button>
+    </div>
+    <button class="btn-end-turn" id="btn-end-turn" onclick="endTurn()">TURU BİTİR</button>
+    <button class="btn btn-spymaster" id="btn-spymaster" onclick="toggleSpymaster()">AJAN</button>
+    <button class="btn btn-new" id="btn-new" onclick="newGame()">YENİ OYUN</button>
+  </div>
+</header>
+
+<!-- GRID -->
+<div class="grid-wrapper">
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- LOG -->
+<div class="log-bar" id="log-bar">
+  <span class="log-label" id="log-label">OYUN KAYDI</span>
+  <div class="log-spacer"></div>
+</div>
+
+<!-- RESULT FLASH -->
+<div class="result-flash-bg" id="result-flash-bg">
+  <div class="result-flash" id="result-flash">
+    <span class="result-flash-icon" id="rf-icon">✓</span>
+    <span class="result-flash-title" id="rf-title">DOĞRU!</span>
+    <span class="result-flash-sub" id="rf-sub">KIRMIZI</span>
+  </div>
+</div>
+
+<!-- WIN OVERLAY -->
+<div class="overlay" id="overlay">
+  <div class="overlay-box">
+    <div class="overlay-title" id="overlay-title"></div>
+    <div class="overlay-sub" id="overlay-sub"></div>
+    <button class="btn-play-again" id="btn-play-again" onclick="newGame()">TEKRAR OYNA</button>
+  </div>
+</div>
+
+<script>
+// ── WORD POOLS ────────────────────────────────────────────────────────────────
+
+const WORDS = {
+  tr: [
+    "GÖLGE","DEMİR","KALKAN","KARTAL","BORAN","KÜREK","KAVAK","FENER","LİMAN","ÇARŞI",
+    "KÖPRÜ","ASLAN","BAYRAK","BULUT","DUMAN","EJDER","FİKİR","GECE","HAYAL","IŞIK",
+    "KASIM","KURT","LANET","MİTOS","NEHİR","OCAK","PINAR","RÜZGAR","SERAP","TUZAK",
+    "UMUT","VATAN","YELİN","ATEŞ","BALIK","CANLI","DAĞLAR","ELMAS","GÜNEŞ","HANÇER",
+    "İNCİR","KADIN","LALE","MARKA","NEFES","ORAN","RESİM","SAFRA","TABLO","UZAY",
+    "VAHŞI","YABAN","ZEMİN","ARZU","BURÇ","CESUR","DESTE","EKSEN","FIDAN","GÖLET",
+    "HUZUR","İSKELE","JETON","KALEM","LEVHA","MASAL","NİMET","ONUR","PERDE","ROTA",
+    "SULTAN","TOPRAK","UÇUŞ","VERGİ","YORUM","ZORLU","ANKA","BOZKİR","ÇINAR","DEVİR",
+    "EFSANE","FARK","GÖREV","HABER","KANUN","MOZAİK","NÖBET","ORKUN","PAZAR","RAHAT",
+    "SANCAK","TARIM","UFUK","VARİS","YAŞAM","ZEHRA","ARİF","BARAJ","CEPHE","DELİK",
+    "ESMER","GÜVEY","HİSAR","IŞILTI","JALE","KUYTU","LOZAN","MEYVE","NİSAN","ÖZGÜR",
+    "REHİN","SELAM","TAVAN","URGAN","VİRAJ","ZÜMRÜT","AĞAÇ","BAHÇE","ÇİÇEK","DERE",
+    "ERKEN","GÖK","HARMAN","IRMAK","KAVGA","LÜTUF","MACERA","NEFRET","OYUN","PUSULA",
+    "RENK","SES","UMMAN","VEDA","YARA","ZAFER","AKAR","BEDEN","ÇELİK","DUVAR",
+    "ELVEDA","FEYİZ","GÖMLEK","HAMLE","İKBAL","KADER","LİRA","MISRA","NAMLU","ÖKÜZ",
+    "PETEK","RÜYA","SEHPA","TIRPAN","ULVI","VOLKAN","YILDIZ","ZEBRA","AMBLEM","BATIK",
+    "ÇÖKEN","DEVLET","EZBER","FİLİZ","GÖÇMEN","HAYRET","İZLEM","KORO","LAGÜN","MADEN",
+    "NAKIŞ","ÖDEV","PAMUK","RENDE","SICAK","TİMUR","UYSAL","VERİM","YETKİ","ZİRVE",
+    "ALEM","BOYUT","ÇUKUR","DAMLA","EGEMEN","FİLTRE","GÜNDEM","HALKA","İNSAN","KOMUT",
+    "MERAK","ÖRGÜ","PROVA","SAFİR","YERLI","ZAMAN","ASKER","BAĞIŞ","CÖMERT","DOĞAN",
+    "EŞKIYA","FELEK","GELGİT","HAMAM","İKLİM","KARACA","LAVANTA","MANGAL","NARGİLE","ORMAN",
+    "PELİKAN","RÜSTEM","SAVAŞ","TARHANA","UZMAN","VARLIK","YÜKSEK","ZIRH","AKŞAM","BAYKUŞ"
+  ],
+  en: [
+    "SHADOW","ANCHOR","BLADE","CANNON","CROWN","DESERT","EAGLE","FALCON","GHOST","HARBOR",
+    "IRON","JAGUAR","KNIGHT","LANCE","MARBLE","NOVA","ORBIT","PATCH","QUARTZ","RAVEN",
+    "SPHINX","TITAN","ULTRA","VIPER","WOLF","YACHT","ZERO","AMBER","BARON","CASTLE",
+    "DRIFT","EMBER","FORGE","GLIDE","HELIX","INDEX","JADE","KARMA","LOCUS","METRO",
+    "NEXUS","OPAL","PRISM","QUIRK","RIDGE","STEEL","TORCH","UNION","VAULT","WEDGE",
+    "XENON","YIELD","ACORN","BRINK","COBRA","DELTA","EPOCH","FLARE","GRAIL","HOUND",
+    "IVORY","JOLT","KNOLL","LYRIC","MAPLE","NIMBUS","OXIDE","PEARL","QUOTA","RELIC",
+    "STORM","TALON","UMBRA","VENOM","WRATH","YOKE","ZENITH","ATLAS","BRINE","COMET",
+    "DUSK","ELDER","FROST","GROVE","HAZE","IMAGE","JEST","KUDOS","LASER","MIRTH",
+    "NERVE","OMEN","PETAL","RADAR","SIEGE","THORN","VEIL","WAND","ZONE","APPLE",
+    "BRUSH","CLIFF","DRAIN","FLASH","GAVEL","HORSE","INLET","JEWEL","KITE","LUNAR",
+    "MANOR","NYMPH","OCEAN","PULSE","REBEL","SCOUT","TOWER","USHER","VALOR","WRAITH"
+  ]
+};
+
+// ── I18N ──────────────────────────────────────────────────────────────────────
+
+const I18N = {
+  tr: {
+    spymasterBtn: 'AJAN GÖRÜNÜMÜ',
+    newGameBtn: 'YENİ OYUN',
+    endTurnBtn: 'TURU BİTİR',
+    logLabel: 'OYUN KAYDI',
+    redLabel: 'KIRMIZI',
+    blueLabel: 'MAVİ',
+    turnText: (t) => `${t === 'red' ? 'KIRMIZI' : 'MAVİ'} OYNUYOR`,
+    gameOver: 'OYUN BİTTİ',
+    winsText: (t) => `${t === 'RED' ? 'KIRMIZI' : 'MAVİ'} KAZANDI!`,
+    assassinMsg: (t) => `${t === 'red' ? 'Kırmızı' : 'Mavi'} takım suikastçıyı buldu!`,
+    allRedMsg: 'Tüm kırmızı ajanlar bulundu!',
+    allBlueMsg: 'Tüm mavi ajanlar bulundu!',
+    playAgain: 'TEKRAR OYNA',
+    // Result flash
+    rfHitTitle: 'DOĞRU!',
+    rfMissTitle: 'YANLIŞ TIM!',
+    rfNeutralTitle: 'TARAFSIZ',
+    rfAssassinTitle: 'SUİKASTÇI!',
+    rfHitSub: (type) => typeLabel('tr', type),
+    rfMissSub: (actual) => `${typeLabel('tr', actual)} kartı — sıra geçti`,
+    rfNeutralSub: 'Tarafsız kart — sıra geçti',
+    rfAssassinSub: 'Oyun bitti!',
+  },
+  en: {
+    spymasterBtn: 'SPYMASTER',
+    newGameBtn: 'NEW GAME',
+    endTurnBtn: 'END TURN',
+    logLabel: 'GAME LOG',
+    redLabel: 'RED',
+    blueLabel: 'BLUE',
+    turnText: (t) => `${t === 'red' ? 'RED' : 'BLUE'}'S TURN`,
+    gameOver: 'GAME OVER',
+    winsText: (t) => `${t} WINS!`,
+    assassinMsg: (t) => `${t === 'red' ? 'Red' : 'Blue'} revealed the assassin!`,
+    allRedMsg: 'All red agents contacted!',
+    allBlueMsg: 'All blue agents contacted!',
+    playAgain: 'PLAY AGAIN',
+    // Result flash
+    rfHitTitle: 'CORRECT!',
+    rfMissTitle: 'WRONG TEAM!',
+    rfNeutralTitle: 'NEUTRAL',
+    rfAssassinTitle: 'ASSASSIN!',
+    rfHitSub: (type) => typeLabel('en', type),
+    rfMissSub: (actual) => `${typeLabel('en', actual)} card — turn passes`,
+    rfNeutralSub: 'Neutral card — turn passes',
+    rfAssassinSub: 'Game over!',
+  }
+};
+
+function typeLabel(l, type) {
+  const map = {
+    tr: { red: 'KIRMIZI', blue: 'MAVİ', neutral: 'TARAFSIZ', black: 'SUİKASTÇI' },
+    en: { red: 'RED', blue: 'BLUE', neutral: 'NEUTRAL', black: 'ASSASSIN' },
+  };
+  return (map[l] || map.en)[type] || type.toUpperCase();
+}
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+
+let lang = 'tr';
+let state = {};
+const tx = () => I18N[lang];
+
+// ── LANGUAGE ──────────────────────────────────────────────────────────────────
+
+function setLang(l) {
+  if (l === lang) return;
+  lang = l;
+  document.getElementById('lang-tr').classList.toggle('active', l === 'tr');
+  document.getElementById('lang-en').classList.toggle('active', l === 'en');
+  newGame();
+}
+
+function applyUI() {
+  const t = tx();
+  document.getElementById('btn-spymaster').textContent = t.spymasterBtn;
+  document.getElementById('btn-new').textContent = t.newGameBtn;
+  document.getElementById('btn-end-turn').textContent = t.endTurnBtn;
+  document.getElementById('log-label').textContent = t.logLabel;
+  document.getElementById('lbl-red').textContent = t.redLabel;
+  document.getElementById('lbl-blue').textContent = t.blueLabel;
+  document.getElementById('btn-play-again').textContent = t.playAgain;
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ── GAME ──────────────────────────────────────────────────────────────────────
+
+function newGame() {
+  document.getElementById('overlay').classList.remove('active');
+
+  const pool = WORDS[lang];
+  const words = shuffle(pool).slice(0, 25);
+  const startTeam = Math.random() < 0.5 ? 'red' : 'blue';
+  const types = shuffle([
+    ...Array(9).fill(startTeam),
+    ...Array(8).fill(startTeam === 'red' ? 'blue' : 'red'),
+    'black',
+    ...Array(7).fill('neutral'),
+  ]);
+
+  state = {
+    words, types,
+    revealed: Array(25).fill(false),
+    currentTurn: startTeam,
+    spymasterMode: false,
+    log: [],
+    gameOver: false,
+    redLeft: startTeam === 'red' ? 9 : 8,
+    blueLeft: startTeam === 'blue' ? 9 : 8,
+  };
+
+  document.getElementById('btn-spymaster').classList.remove('active');
+
+  applyUI();
+  renderGrid();
+  updateHeader();
+  renderLog();
+}
+
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  state.words.forEach((word, i) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = `card-${i}`;
+
+    if (state.revealed[i]) {
+      card.classList.add('revealed', `revealed-${state.types[i]}`);
+    } else if (state.spymasterMode) {
+      card.classList.add(`spy-${state.types[i]}`);
+    }
+
+    const wordEl = document.createElement('div');
+    wordEl.className = 'card-word';
+    wordEl.textContent = word;
+    card.appendChild(wordEl);
+
+    if (!state.revealed[i] && !state.gameOver) {
+      card.addEventListener('click', () => onCardClick(i));
+    }
+    grid.appendChild(card);
+  });
+}
+
+// ── CARD CLICK ────────────────────────────────────────────────────────────────
+
+function onCardClick(i) {
+  if (state.revealed[i] || state.gameOver) return;
+  executeReveal(i);
+}
+
+// ── EXECUTE REVEAL ────────────────────────────────────────────────────────────
+
+function executeReveal(i) {
+  const type = state.types[i];
+  const word = state.words[i];
+  const isHit = type === state.currentTurn;
+  const isNeutral = type === 'neutral';
+  const isAssassin = type === 'black';
+
+  // Animate card
+  const card = document.getElementById(`card-${i}`);
+  if (card) {
+    card.classList.add('flipping');
+    setTimeout(() => card.classList.remove('flipping'), 300);
+  }
+
+  state.revealed[i] = true;
+  if (type === 'red') state.redLeft = Math.max(0, state.redLeft - 1);
+  if (type === 'blue') state.blueLeft = Math.max(0, state.blueLeft - 1);
+  state.log.push({ word, type, hit: isHit });
+
+  // Show result flash, then proceed
+  showResultFlash(type, isHit, isNeutral, isAssassin, () => {
+    if (isAssassin) {
+      state.gameOver = true;
+      const winner = state.currentTurn === 'red' ? 'BLUE' : 'RED';
+      renderGrid(); updateHeader(); renderLog();
+      setTimeout(() => showOverlay(winner, tx().assassinMsg(state.currentTurn)), 150);
+      return;
+    }
+
+    if (state.redLeft === 0) {
+      state.gameOver = true;
+      renderGrid(); updateHeader(); renderLog();
+      setTimeout(() => showOverlay('RED', tx().allRedMsg), 150);
+      return;
+    }
+    if (state.blueLeft === 0) {
+      state.gameOver = true;
+      renderGrid(); updateHeader(); renderLog();
+      setTimeout(() => showOverlay('BLUE', tx().allBlueMsg), 150);
+      return;
+    }
+
+    // Wrong team or neutral → switch turn automatically
+    if (!isHit) {
+      switchTurn();
+    }
+
+    renderGrid(); updateHeader(); renderLog();
+  });
+}
+
+// ── RESULT FLASH ──────────────────────────────────────────────────────────────
+
+function showResultFlash(type, isHit, isNeutral, isAssassin, callback) {
+  const t = tx();
+  const bg = document.getElementById('result-flash-bg');
+  const flash = document.getElementById('result-flash');
+  const icon = document.getElementById('rf-icon');
+  const title = document.getElementById('rf-title');
+  const sub = document.getElementById('rf-sub');
+
+  flash.className = 'result-flash';
+  flash.classList.remove('fading');
+
+  if (isAssassin) {
+    flash.classList.add('assassin');
+    icon.textContent = '☠️';
+    title.textContent = t.rfAssassinTitle;
+    sub.textContent = t.rfAssassinSub;
+  } else if (isNeutral) {
+    flash.classList.add('neutral-reveal');
+    icon.textContent = '○';
+    title.textContent = t.rfNeutralTitle;
+    sub.textContent = t.rfNeutralSub;
+  } else if (isHit) {
+    flash.classList.add('hit');
+    icon.textContent = '✓';
+    title.textContent = t.rfHitTitle;
+    sub.textContent = t.rfHitSub(type);
+  } else {
+    flash.classList.add('miss');
+    icon.textContent = '✗';
+    title.textContent = t.rfMissTitle;
+    sub.textContent = t.rfMissSub(type);
+  }
+
+  bg.classList.add('active');
+
+  setTimeout(() => {
+    flash.classList.add('fading');
+    setTimeout(() => {
+      bg.classList.remove('active');
+      callback();
+    }, 400);
+  }, 1100);
+}
+
+// ── TURN MANAGEMENT ───────────────────────────────────────────────────────────
+
+function switchTurn() {
+  state.currentTurn = state.currentTurn === 'red' ? 'blue' : 'red';
+  updateHeader();
+}
+
+function endTurn() {
+  if (state.gameOver) return;
+  switchTurn();
+  renderLog();
+}
+
+function toggleSpymaster() {
+  state.spymasterMode = !state.spymasterMode;
+  document.getElementById('btn-spymaster').classList.toggle('active', state.spymasterMode);
+  renderGrid();
+}
+
+// ── HEADER / LOG / OVERLAY ────────────────────────────────────────────────────
+
+function updateHeader() {
+  document.getElementById('score-red').textContent = state.redLeft;
+  document.getElementById('score-blue').textContent = state.blueLeft;
+  const ti = document.getElementById('turn-indicator');
+  ti.textContent = state.gameOver ? tx().gameOver : tx().turnText(state.currentTurn);
+  ti.className = `turn-indicator ${state.currentTurn}`;
+}
+
+function renderLog() {
+  const bar = document.getElementById('log-bar');
+  [...bar.querySelectorAll('.log-entry')].forEach(e => e.remove());
+  const spacer = bar.querySelector('.log-spacer');
+  state.log.slice(-14).forEach(entry => {
+    const el = document.createElement('div');
+    el.className = `log-entry log-${entry.type}`;
+    el.textContent = (entry.hit === false ? '✗ ' : '') + entry.word;
+    bar.insertBefore(el, spacer);
+  });
+}
+
+function showOverlay(team, reason) {
+  document.getElementById('overlay-title').textContent = tx().winsText(team);
+  document.getElementById('overlay-title').className = `overlay-title ${team.toLowerCase()}`;
+  document.getElementById('overlay-sub').textContent = reason;
+  document.getElementById('overlay').classList.add('active');
+}
+
+newGame();
+</script>
+<a href="/#playground" aria-label="Back to berkaybaygut.com" style="position:fixed;left:16px;bottom:16px;z-index:2147483647;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:600 20px/1 system-ui,sans-serif;text-decoration:none">&larr;</a>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import React from "react";
+import React from 'react';
 
 type ProgressCircleProps = {
   value: number; // Expected range: 0 to 1
@@ -11,11 +11,7 @@ const ProgressCircle: React.FC<ProgressCircleProps> = ({ value }) => {
 
   return (
     <div className="relative w-full h-full">
-      <svg
-        viewBox="0 0 800 800"
-        xmlns="http://www.w3.org/2000/svg"
-        className="drop-shadow-lg"
-      >
+      <svg viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg" className="drop-shadow-lg">
         {/* Background circle */}
         <circle
           cx="400"

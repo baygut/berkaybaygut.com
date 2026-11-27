@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { create } from 'zustand';
 
 interface TooltipState {
   isVisible: boolean;
@@ -9,7 +9,7 @@ interface TooltipState {
 
 export const useTooltipStore = create<TooltipState>((set) => ({
   isVisible: false,
-  message: "",
+  message: '',
   showTooltip: (message) => set({ isVisible: true, message }),
-  hideTooltip: () => set({ isVisible: false, message: "" }),
+  hideTooltip: () => set({ isVisible: false, message: '' }),
 }));

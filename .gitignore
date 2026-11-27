@@ -39,3 +39,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .env*.local
+
+# LaTeX build output (the Action publishes the PDF to public/resume.pdf)
+/resume/*
+!/resume/*.tex

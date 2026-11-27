@@ -1,0 +1,197 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Main Colors */
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-gray: #888888;
+
+  /* Accent Colors */
+  --color-blue: #0050E8;
+  --color-yellow: #FFD447;
+  --color-red: #FF0000;
+  --color-green: #28a745;
+  --color-purple: #6f42c1;
+  --color-pink: #ffbddc;
+  --color-indigo: #6610f2;
+  --color-orange: #fd7e14;
+  --color-teal: #20c997;
+
+  /* Functional Colors */
+  --color-background: var(--color-white);
+  --color-text: var(--color-black);
+  --color-text-muted: var(--color-gray);
+}
+
+/* Hide scrollbar for Chrome, Safari and Opera */
+::-webkit-scrollbar {
+  display: none;
+}
+
+/* Hide scrollbar for IE, Edge and Firefox */
+html {
+  -ms-overflow-style: none;
+  /* IE and Edge */
+  scrollbar-width: none;
+  /* Firefox */
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  scroll-padding-top: 75px;
+}
+
+body {
+  color: var(--color-text);
+  background: var(--color-background);
+  font-family: var(--font-main);
+  overflow-x: hidden;
+  /* Prevent horizontal scrolling */
+  width: 100%;
+}
+
+main {
+  width: 100%;
+  overflow-x: hidden;
+  /* Ensure main content doesn't cause horizontal scroll */
+  background-color: var(--color-white);
+  color: var(--color-black);
+}
+
+/* Add support for 3D transformations */
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading, var(--font-main));
+  font-weight: 700;
+  color: var(--color-black);
+}
+
+/* Accent color classes for sections */
+.accent-blue {
+  --accent-color: var(--color-blue);
+}
+
+.accent-yellow {
+  --accent-color: var(--color-yellow);
+}
+
+.accent-red {
+  --accent-color: var(--color-red);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-delayed {
+  opacity: 0;
+  animation: fadeIn 0.5s ease-in-out forwards;
+}
+
+/* Stagger the animations for nav buttons */
+.flex>a:nth-child(1) {
+  animation-delay: 1.5s;
+}
+
+.flex>a:nth-child(2) {
+  animation-delay: 1.7s;
+}
+
+.flex>a:nth-child(3) {
+  animation-delay: 1.9s;
+}
+
+.flex>a:nth-child(4) {
+  animation-delay: 2.1s;
+}
+
+/* Admin portfolio export → print / Save as PDF (slide-style deck) */
+@media print {
+  /* Only this flow: drop body chrome so slides can bleed to the sheet edges */
+  body:has(.portfolio-export-root) {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  .admin-export-toolbar {
+    display: none !important;
+  }
+
+  /*
+   * Browsers hide background colors/gradients in print by default. Export slides use
+   * light text on dark sections — without this, backgrounds drop out and text disappears.
+   */
+  .portfolio-export-root,
+  .portfolio-export-root * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .portfolio-export-root {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .portfolio-export-main {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  @page {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  /*
+   * One slide = one sheet: fill full page (297×210mm landscape). Inner padding keeps text
+   * off the physical edge when printers require a safe zone.
+   */
+  .portfolio-export-slide {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 210mm !important;
+    margin: 0 !important;
+    padding: 12mm 14mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  .portfolio-export-slide:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+
+  /* Use the full slide width; screen max-width caps would otherwise “postage stamp” the PDF */
+  .portfolio-export-slide .max-w-3xl,
+  .portfolio-export-slide .max-w-4xl,
+  .portfolio-export-slide .max-w-5xl,
+  .portfolio-export-slide .max-w-6xl,
+  .portfolio-export-slide .max-w-7xl {
+    max-width: 100% !important;
+  }
+}
