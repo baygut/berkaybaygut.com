@@ -4,7 +4,20 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { DROP_STRIDE, GRAVITY, MAX_DROPS, type FromWorker, type ToWorker } from './protocol';
+import {
+  DROP_STRIDE,
+  GRAVITY,
+  MAX_DROPS,
+  PAINT_STRIDE,
+  PIGMENTS,
+  STREAM_COUNT,
+  STREAM_POINTS,
+  STREAM_STRIDE,
+  type FromWorker,
+  type ToWorker,
+} from './protocol';
+
+const RADIAL = 16;
 
 export type StatueScene = {
   setRunning: (running: boolean) => void;
@@ -35,9 +48,9 @@ export function createStatueScene(
   scene.environment = envTexture;
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
-  camera.position.set(0.75, 1.0, 3.3);
+  camera.position.set(0.62, 0.95, 2.85);
   const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0, 0.62, 0);
+  controls.target.set(0, 0.6, 0);
   controls.enableDamping = true;
   controls.enablePan = false;
   controls.enableZoom = false; // keep page scroll working over the canvas
@@ -63,16 +76,55 @@ export function createStatueScene(
   plinth.receiveShadow = true;
   scene.add(plinth);
 
-  // Falling paint, one instance per drop.
+  // Splashes and drips, one instance per drop.
   const dropMesh = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(1, 10, 8),
-    new THREE.MeshPhysicalMaterial({ roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05 }),
+    new THREE.SphereGeometry(1, 12, 10),
+    new THREE.MeshPhysicalMaterial({ roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04 }),
     MAX_DROPS
   );
   dropMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   dropMesh.frustumCulled = false;
   dropMesh.count = 0;
   scene.add(dropMesh);
+
+  // The pour: one continuous tube per colour, rebuilt every frame from the worker's stream curve.
+  const tubeIndex: number[] = [];
+  for (let i = 0; i < STREAM_POINTS - 1; i++)
+    for (let r = 0; r < RADIAL; r++) {
+      const a = i * RADIAL + r,
+        b = i * RADIAL + ((r + 1) % RADIAL),
+        c = a + RADIAL,
+        d = b + RADIAL;
+      tubeIndex.push(a, b, c, b, d, c);
+    }
+  const tubes = PIGMENTS.map(([r, g, b]) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(STREAM_POINTS * RADIAL * 3), 3)
+    );
+    geo.setAttribute(
+      'normal',
+      new THREE.BufferAttribute(new Float32Array(STREAM_POINTS * RADIAL * 3), 3)
+    );
+    geo.setIndex(tubeIndex);
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace),
+      roughness: 0.1,
+      clearcoat: 1,
+      clearcoatRoughness: 0.03,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    mesh.visible = false;
+    // A bulge where the stream lands, like paint piling up at the impact.
+    const pool = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), mat);
+    pool.castShadow = true;
+    pool.visible = false;
+    scene.add(mesh, pool);
+    return { geo, mat, mesh, pool };
+  });
 
   // Statue material: grey metal under glossy paint. Paint thickness also displaces the surface.
   const material = new THREE.MeshPhysicalMaterial({
@@ -86,11 +138,15 @@ export function createStatueScene(
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec4 paint;\nvarying vec4 vPaint;'
+        '#include <common>\nattribute vec4 paint;\nattribute vec3 paintGrad;\nvarying vec4 vPaint;'
+      )
+      .replace(
+        '#include <beginnormal_vertex>',
+        '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal - paintGrad);'
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvPaint = paint;\ntransformed += normal * min(paint.w, 0.045) * 0.9;'
+        '#include <begin_vertex>\nvPaint = paint;\ntransformed += normal * paint.w * 0.9;'
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -115,8 +171,9 @@ export function createStatueScene(
   const send = (msg: ToWorker, transfer: Transferable[] = []) => worker.postMessage(msg, transfer);
 
   let geometry: THREE.BufferGeometry | undefined;
-  let paintAttr: THREE.BufferAttribute | undefined;
+  let paintBuf: THREE.InterleavedBuffer | undefined;
   let drops: Float32Array | undefined;
+  let streams: Float32Array | undefined;
   let dropCount = 0;
   let dropsAt = 0;
   let running = false;
@@ -131,28 +188,34 @@ export function createStatueScene(
       geometry.setAttribute('position', new THREE.BufferAttribute(msg.positions, 3));
       geometry.setIndex(new THREE.BufferAttribute(msg.index, 1));
       geometry.computeVertexNormals();
-      paintAttr = new THREE.BufferAttribute(new Float32Array((msg.positions.length / 3) * 4), 4);
-      paintAttr.setUsage(THREE.DynamicDrawUsage);
-      geometry.setAttribute('paint', paintAttr);
+      paintBuf = new THREE.InterleavedBuffer(
+        new Float32Array((msg.positions.length / 3) * PAINT_STRIDE),
+        PAINT_STRIDE
+      );
+      paintBuf.setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute('paint', new THREE.InterleavedBufferAttribute(paintBuf, 4, 0));
+      geometry.setAttribute('paintGrad', new THREE.InterleavedBufferAttribute(paintBuf, 3, 4));
       const statue = new THREE.Mesh(geometry, material);
       statue.castShadow = true;
       statue.receiveShadow = true;
       scene.add(statue);
       return;
     }
-    if (!paintAttr) return;
+    if (!paintBuf) return;
     // Swap in the new buffers and hand the old ones back to the worker.
-    const oldPaint = paintAttr.array as Float32Array;
-    paintAttr.array = msg.paint;
-    paintAttr.needsUpdate = true;
+    const oldPaint = paintBuf.array as Float32Array;
+    paintBuf.array = msg.paint;
+    paintBuf.needsUpdate = true;
     const oldDrops = drops;
+    const oldStreams = streams;
     drops = msg.drops;
+    streams = msg.streams;
     dropCount = msg.dropCount;
     dropsAt = performance.now();
-    send(
-      { type: 'return', paint: oldPaint, drops: oldDrops },
-      oldDrops ? [oldPaint.buffer, oldDrops.buffer] : [oldPaint.buffer]
-    );
+    const back: Transferable[] = [oldPaint.buffer];
+    if (oldDrops) back.push(oldDrops.buffer);
+    if (oldStreams) back.push(oldStreams.buffer);
+    send({ type: 'return', paint: oldPaint, drops: oldDrops, streams: oldStreams }, back);
     if (!readyFired) {
       readyFired = true;
       render();
@@ -194,24 +257,97 @@ export function createStatueScene(
   const q = new THREE.Quaternion();
   const scale = new THREE.Vector3();
   const p = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
   const color = new THREE.Color();
+  const T = new THREE.Vector3();
+  const Nv = new THREE.Vector3();
+  const Bv = new THREE.Vector3();
+  const X = new THREE.Vector3(1, 0, 0);
+
+  function drawStreams() {
+    if (!streams) return;
+    const time = performance.now() / 1000;
+    for (let k = 0; k < STREAM_COUNT; k++) {
+      const { geo, mesh, pool } = tubes[k];
+      const posArr = geo.attributes.position.array as Float32Array;
+      const nArr = geo.attributes.normal.array as Float32Array;
+      const base = k * STREAM_POINTS * STREAM_STRIDE;
+      for (let i = 0; i < STREAM_POINTS; i++) {
+        const b = base + i * STREAM_STRIDE;
+        const j = Math.min(i + 1, STREAM_POINTS - 1),
+          h = Math.max(i - 1, 0);
+        const bj = base + j * STREAM_STRIDE,
+          bh = base + h * STREAM_STRIDE;
+        T.set(
+          streams[bj] - streams[bh],
+          streams[bj + 1] - streams[bh + 1],
+          streams[bj + 2] - streams[bh + 2]
+        );
+        if (T.lengthSq() < 1e-12) T.set(0, -1, 0);
+        T.normalize();
+        Bv.crossVectors(T, X).normalize();
+        Nv.crossVectors(Bv, T);
+        for (let r = 0; r < RADIAL; r++) {
+          const th = (r / RADIAL) * Math.PI * 2;
+          // Ripples travelling down the surface keep the stream looking liquid.
+          const ripple =
+            1 +
+            0.09 * Math.sin(i * 0.7 - time * 9 + k * 2 + th * 2) +
+            0.05 * Math.sin(i * 1.9 + time * 5 + th);
+          const rad = streams[b + 3] * ripple;
+          const c = Math.cos(th),
+            s = Math.sin(th);
+          const nx = c * Nv.x + s * Bv.x,
+            ny = c * Nv.y + s * Bv.y,
+            nz = c * Nv.z + s * Bv.z;
+          const o = (i * RADIAL + r) * 3;
+          posArr[o] = streams[b] + nx * rad;
+          posArr[o + 1] = streams[b + 1] + ny * rad;
+          posArr[o + 2] = streams[b + 2] + nz * rad;
+          nArr[o] = nx;
+          nArr[o + 1] = ny;
+          nArr[o + 2] = nz;
+        }
+      }
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.normal.needsUpdate = true;
+      mesh.visible = true;
+      const end = base + (STREAM_POINTS - 1) * STREAM_STRIDE;
+      const r0 = streams[end + 3];
+      const landed = streams[end + 1] > 0.02;
+      pool.visible = landed;
+      if (landed) {
+        const wob = 1 + 0.12 * Math.sin(time * 11 + k);
+        pool.position.set(streams[end], streams[end + 1], streams[end + 2]);
+        pool.scale.set(r0 * 1.9 * wob, r0 * 0.75, (r0 * 1.9) / wob);
+      }
+    }
+  }
 
   function drawDrops() {
     if (!drops) return;
-    // The worker ticks at 30 Hz. Extrapolate along each drop's fall for smooth 60 fps motion.
+    // The worker ticks at 30 Hz. Extrapolate each drop's flight for smooth 60 fps motion.
     const dt = running ? Math.min((performance.now() - dropsAt) / 1000, 0.05) : 0;
     for (let d = 0; d < dropCount; d++) {
       const b = d * DROP_STRIDE;
-      const vy = drops[b + 3] + GRAVITY * dt;
-      p.set(drops[b], drops[b + 1] + drops[b + 3] * dt + 0.5 * GRAVITY * dt * dt, drops[b + 2]);
-      const r = 0.01 + Math.cbrt(drops[b + 7]) * 0.075;
-      scale.set(r, r * (1 + Math.min(Math.abs(vy), 5) * 3.2), r);
+      v.set(drops[b + 3], drops[b + 4] + GRAVITY * dt, drops[b + 5]);
+      p.set(
+        drops[b] + drops[b + 3] * dt,
+        drops[b + 1] + drops[b + 4] * dt + 0.5 * GRAVITY * dt * dt,
+        drops[b + 2] + drops[b + 5] * dt
+      );
+      const speed = v.length();
+      const r = 0.004 + Math.cbrt(drops[b + 9]) * 0.09;
+      scale.set(r, r * (1 + Math.min(speed, 4) * 0.7), r);
+      if (speed > 1e-4) q.setFromUnitVectors(up, v.multiplyScalar(1 / speed));
+      else q.identity();
       m.compose(p, q, scale);
       dropMesh.setMatrixAt(d, m);
       color.setRGB(
-        Math.exp(drops[b + 4]),
-        Math.exp(drops[b + 5]),
         Math.exp(drops[b + 6]),
+        Math.exp(drops[b + 7]),
+        Math.exp(drops[b + 8]),
         THREE.SRGBColorSpace
       );
       dropMesh.setColorAt(d, color);
@@ -239,6 +375,7 @@ export function createStatueScene(
   resize();
 
   function render() {
+    drawStreams();
     drawDrops();
     renderer.render(scene, camera);
   }
@@ -281,6 +418,10 @@ export function createStatueScene(
       controls.dispose();
       geometry?.dispose();
       material.dispose();
+      for (const t of tubes) {
+        t.geo.dispose();
+        t.mat.dispose();
+      }
       envTexture.dispose();
       pmrem.dispose();
       renderer.dispose();
