@@ -1,5 +1,4 @@
 import type { NextConfig } from 'next';
-import { site } from './content/site';
 
 const nextConfig: NextConfig = {
   images: { formats: ['image/avif', 'image/webp'] },
@@ -9,8 +8,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      { source: '/resume', destination: site.cvUrl, permanent: false },
-      { source: '/cv', destination: site.cvUrl, permanent: false },
+      { source: '/cv', destination: '/resume', permanent: false },
       { source: '/tools', destination: '/#playground', permanent: false },
       { source: '/admin/:path*', destination: '/', permanent: false },
       { source: '/login', destination: '/', permanent: false },

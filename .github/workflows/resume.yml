@@ -1,0 +1,40 @@
+name: Build resume
+
+# Compiles resume/resume.tex and publishes the PDF the site serves at /resume.
+on:
+  push:
+    paths:
+      - 'resume/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: resume-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile LaTeX
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: resume.tex
+          working_directory: resume
+
+      - name: Publish PDF to the site
+        run: |
+          cp resume/resume.pdf public/resume.pdf
+          if git diff --quiet -- public/resume.pdf; then
+            echo "Resume PDF unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/resume.pdf
+          git commit -m "Build resume PDF"
+          git push

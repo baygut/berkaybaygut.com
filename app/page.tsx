@@ -65,7 +65,7 @@ export default async function Home() {
                   Email me
                 </a>
                 <a href={site.cvUrl} className="btn lift bg-white">
-                  CV (PDF)
+                  Resume
                 </a>
                 <a href={site.links.github} className="btn lift bg-white">
                   GitHub

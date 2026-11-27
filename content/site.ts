@@ -11,8 +11,9 @@ export const site = {
     github: 'https://github.com/baygut',
     linkedin: 'https://linkedin.com/in/berkay-baygut-14482613a',
   },
-  // TODO(berkay): replace with the tailored CV PDF you want to share (drop it in /public and use '/cv.pdf').
-  cvUrl: 'https://drive.google.com/file/d/1GA9IB9ySjAVzlrAigBCLOsmNMEIUTLcn/view?usp=sharing',
+  // Built from resume/resume.tex by the "Build resume" GitHub Action.
+  cvUrl: '/resume',
+  resumePdf: '/resume.pdf',
   headline: 'Frontend engineer who ships products people use',
   intro:
     'React, TypeScript and Next.js up front. Java, Quarkus, Kafka and Kubernetes behind it. About 3 years shipping identity, banking and fintech products.',

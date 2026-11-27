@@ -320,7 +320,7 @@ export function createStatueScene(
       if (landed) {
         const wob = 1 + 0.12 * Math.sin(time * 11 + k);
         pool.position.set(streams[end], streams[end + 1], streams[end + 2]);
-        pool.scale.set(r0 * 1.9 * wob, r0 * 0.75, (r0 * 1.9) / wob);
+        pool.scale.set(r0 * 1.3 * wob, r0 * 0.6, (r0 * 1.3) / wob);
       }
     }
   }

@@ -36,7 +36,7 @@ export default function SiteHeader() {
           href={site.cvUrl}
           className="lift inline-flex min-h-[44px] items-center bg-ink px-4 text-white"
         >
-          Download CV
+          Resume
         </a>
       </nav>
     </header>

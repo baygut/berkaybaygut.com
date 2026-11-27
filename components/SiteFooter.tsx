@@ -37,7 +37,7 @@ export default function SiteFooter() {
               className="inline-flex min-h-[44px] items-center underline-offset-4 hover:underline"
               href={site.cvUrl}
             >
-              CV
+              Resume
             </a>
           </nav>
         </div>

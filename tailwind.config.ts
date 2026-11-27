@@ -8,7 +8,7 @@ export default {
         ink: '#0E0E0E',
         paper: '#F5F3EE',
         blue: '#0B4FE0',
-        red: '#E5322D',
+        red: '#EC3F35',
         yellow: '#F2B705',
         muted: '#555555',
         line: '#CFCBC2',

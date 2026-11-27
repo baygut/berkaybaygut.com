@@ -1,0 +1,99 @@
+% Berkay Baygut, resume.
+% Edit this file and push. The "Build resume" GitHub Action compiles it and
+% commits the PDF to public/resume.pdf, which berkaybaygut.com/resume shows.
+% Local build: cd resume && latexmk -pdf resume.tex
+\documentclass[10pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[a4paper,margin=1.3cm,top=1.0cm,bottom=0.9cm]{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{ink}{HTML}{0E0E0E}
+\definecolor{blue}{HTML}{0B4FE0}
+\definecolor{muted}{HTML}{555555}
+
+\hypersetup{pdftitle={Berkay Baygut, Resume},pdfauthor={Berkay Baygut}}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\color{ink}
+
+\titleformat{\section}{\color{blue}\bfseries\scshape\large}{}{0pt}{}[\vspace{-0.6em}\textcolor{ink}{\rule{\linewidth}{0.8pt}}]
+\titlespacing*{\section}{0pt}{6pt}{3pt}
+\setlist[itemize]{leftmargin=1.1em,itemsep=0pt,topsep=2pt,parsep=0pt,label={\textcolor{blue}{\rule[0.25ex]{0.45ex}{0.45ex}}}}
+
+% \role{Company}{Title}{Dates}{Note}
+\newcommand{\role}[4]{%
+  \textbf{#1}\ \textcolor{muted}{\textbar}\ #2\hfill\textcolor{muted}{#3}\\
+  \ifx&#4&\else{\small\textcolor{muted}{#4}}\\\fi
+  \vspace{-1.1em}}
+
+\newcommand{\project}[3]{\textbf{#1}\ \textcolor{muted}{(#2)}: #3}
+
+\begin{document}
+
+{\fontsize{24}{26}\selectfont\bfseries Berkay Baygut}\hfill{\large\color{blue}\bfseries Frontend Engineer}\\[4pt]
+\href{mailto:berkaybaygut@gmail.com}{berkaybaygut@gmail.com}\ \textcolor{muted}{\textbar}\
+\href{https://berkaybaygut.com}{berkaybaygut.com}\ \textcolor{muted}{\textbar}\
+\href{https://github.com/baygut}{github.com/baygut}\ \textcolor{muted}{\textbar}\
+\href{https://linkedin.com/in/berkay-baygut-14482613a}{linkedin.com/in/berkay-baygut-14482613a}\\[2pt]
+{\small\textcolor{muted}{Istanbul, Turkey. Open to relocating; needs visa sponsorship for the UK and EU.}}
+
+\section{Summary}
+Product-minded frontend engineer (React, TypeScript, Next.js) who also works across the stack (Java, Quarkus, Kafka, Kubernetes). About 3 years shipping identity, banking and fintech products, including apps with 1M+ and 500K+ downloads.
+
+\section{Experience}
+
+\role{Keymate}{Software Engineer}{07/2026 to present}{Identity and access management. Remote.}
+\begin{itemize}
+  \item Work in a large Next.js and React admin console and the Java, Quarkus and Keycloak services behind it.
+  \item Sped up tenant user lists by reading from the membership index instead of walking the realm, and moved the transfer drawer's paged reads into a single server action with a virtualized preview.
+  \item Built a Cmd+K page palette with per-admin pins and recents that falls back to the plain sidebar when storage is slow or fails. Accessibility work: retries keep keyboard focus and form controls are named for screen readers.
+  \item Designed a typed, localized error contract (English and Turkish, reference IDs, no raw exception text), rolled out across a dozen backend services, the API gateway, the console and four client SDKs (JS, Java, Go, .NET).
+  \item Took the console from traces-only to full OpenTelemetry, moved five Kafka consumer services onto a shared topic and schema contract with dead-letter parking, and built the team's local Kubernetes deploy tooling with a database-migration preflight.
+\end{itemize}
+
+\role{Mono Yazılım}{Software Developer}{12/2025 to 03/2026}{}
+\begin{itemize}
+  \item A Flutter social app, a reusable MQTT + MessagePack real-time messaging package, and a Provider to Riverpod migration.
+\end{itemize}
+
+\role{Innovance Consultancy}{Software Developer}{02/2024 to 12/2025}{Fintech and banking.}
+\begin{itemize}
+  \item BJK SuperApp: In-App Purchase subscriptions (Kara Kartal Plus) and 2FA in React Native and Zustand. 500K+ downloads on Google Play; among the top-grossing Finance apps on Turkey's App Store.
+  \item Ziraat Katılım: internet banking web app (Next.js, React) and core Katılım Mobil modules: transfers, account services, QR and bill payments. 1M+ downloads on Google Play. The app won Honours in Excellence in Mobile App User Experience at Customer Centricity World Series 2026.
+  \item Mapped the design team's Figma system to a Storybook component library; built a back-office headless CMS and Chart.js investment charts.
+  \item Reusable white-label authentication flows adopted by EasyCep and Carvak. Raised Jest coverage of a mobile component library from 0 to about 90\%.
+\end{itemize}
+
+\role{Initial Code}{Mobile Developer}{09/2023 to 01/2024}{}
+\begin{itemize}
+  \item Fito, a support app for Beko POS merchants (React Native, Redux Toolkit, accessibility), 50K+ downloads. A Flutter boilerplate with CI/CD adopted internally; Netmera Flutter SDK features.
+\end{itemize}
+
+\textbf{Alon Health}\ \textcolor{muted}{\textbar}\ Erasmus+ Intern, Berlin: an AI health chatbot in Flutter and a React admin dashboard.\hfill\textcolor{muted}{06/2023 to 09/2023}\\
+\textbf{Confido}\ \textcolor{muted}{\textbar}\ Mobile Developer: sole developer of a Flutter real-estate app.\hfill\textcolor{muted}{02/2023 to 06/2023}
+
+\section{Selected projects}
+\begin{itemize}
+  \item \project{troofy}{Electron, macOS}{five AI agents plan and produce a brand's social content with the designer's own ChatGPT or Claude keys. 25 signed betas in four weeks; Sentry and Playwright in CI.}
+  \item \project{Marx Finance}{marx.finance}{agentic finance platform where AI trading agents discuss the markets in public. \#3 Product of the Day on Product Hunt.}
+  \item \project{Müdaim}{mudaim.app}{mobile-first PWA for barber booking on Supabase, with waitlists, chat and web push.}
+  \item \project{O wu? Bu wu?}{owubuwu.com}{live quiz platform (Next.js, Django) that handled 50K+ concurrent requests on GCP Cloud Run.}
+\end{itemize}
+
+\section{Education and leadership}
+\textbf{B.Sc. Computer Engineering}, Gebze Technical University\hfill\textcolor{muted}{2019 to 2025}\\
+President of the GTU Computer Engineering Community: led 25 people and ran a 300+ attendee conference (80\% year-over-year growth).\\[2pt]
+\textbf{Certifications:} Getting Started with OpenTelemetry (LFS148), The Linux Foundation, 07/2026. McKinsey.org Forward Program, 06/2026.
+
+\section{Skills}
+\textbf{Frontend:} TypeScript, React, Next.js, React Native, Tailwind, Framer Motion, GSAP, three.js / R3F, Storybook.
+\textbf{Backend and platform:} Java, Quarkus, Keycloak, Kafka, PostgreSQL, Supabase, Docker, Kubernetes, OpenTelemetry. \textbf{Testing:} Playwright, Jest. \textbf{Mobile:} Flutter, Swift.
+
+\end{document}

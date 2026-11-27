@@ -11,17 +11,28 @@ function canRunLive(): boolean {
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (conn?.saveData) return false;
   try {
-    const c = document.createElement('canvas');
-    return !!c.getContext('webgl2');
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return false;
+    // Without a real GPU the scene would render on the CPU and block the page. Keep the still.
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    // ?forceLive skips this check, for testing in headless browsers.
+    if (new URLSearchParams(window.location.search).has('forceLive')) return true;
+    return !/swiftshader|llvmpipe|software|basic render/i.test(renderer);
   } catch {
     return false;
   }
 }
 
+const INTENT_EVENTS = ['pointermove', 'pointerdown', 'scroll', 'keydown', 'touchstart'] as const;
+
 /**
- * The hero statue. Server-renders a still image, then (only after the page is
- * idle, the stage is on screen, and motion is allowed) loads three.js and the
- * paint simulation in the background and fades the live scene in.
+ * The hero statue. Server-renders a still image of the painted statue. Once the
+ * visitor shows intent (moves the pointer, scrolls, touches, types), and only if
+ * the stage is on screen, motion is allowed and there is a real GPU, it loads
+ * three.js and the paint simulation in the background and fades the live scene in.
+ * Nothing heavy runs during the initial page load.
  */
 export default function StatueStage() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -56,12 +67,26 @@ export default function StatueStage() {
         .catch(() => !cancelled && setStatus('poster'));
     };
 
+    let onScreen = false;
+    let intent = false;
+    const maybeStart = () => {
+      if (!onScreen || !intent || idleId !== undefined) return;
+      io.disconnect();
+      const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 200));
+      idleId = ric(start, { timeout: 1500 } as IdleRequestOptions) as number;
+    };
+    const onIntent = () => {
+      intent = true;
+      INTENT_EVENTS.forEach((e) => window.removeEventListener(e, onIntent));
+      maybeStart();
+    };
+    INTENT_EVENTS.forEach((e) =>
+      window.addEventListener(e, onIntent, { passive: true, once: true })
+    );
     const io = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting) return;
-        io.disconnect();
-        const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 300));
-        idleId = ric(start, { timeout: 2500 } as IdleRequestOptions) as number;
+        onScreen = entry.isIntersecting;
+        maybeStart();
       },
       { rootMargin: '200px' }
     );
@@ -80,6 +105,7 @@ export default function StatueStage() {
     return () => {
       cancelled = true;
       io.disconnect();
+      INTENT_EVENTS.forEach((e) => window.removeEventListener(e, onIntent));
       mq.removeEventListener('change', onMotion);
       if (idleId !== undefined) (window.cancelIdleCallback ?? window.clearTimeout)(idleId);
       sceneRef.current?.dispose();
