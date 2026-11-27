@@ -56,11 +56,9 @@ export default function SiteFooter() {
               hello<span className="text-white">.</span>
             </h2>
             <p className="mt-8 max-w-md text-lg leading-relaxed sm:text-xl">
-              Hiring for a frontend or product engineering role? I would love to hear about it.
+              Have an idea, a project, or just want to talk shop? I would love to hear from you.
             </p>
-            <p className="mt-3 text-base font-medium">
-              {site.location}. {site.relocation}
-            </p>
+            <p className="mt-3 text-base font-medium">Based in {site.location}.</p>
           </div>
 
           <ul className="flex flex-col gap-3">

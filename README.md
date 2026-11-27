@@ -1,6 +1,6 @@
 # berkaybaygut.com
 
-Personal site and hiring page. Next.js 15, TypeScript, Tailwind, three.js. Fully static: no database, no CMS. Content lives in this repository, so editing the site means committing to GitHub, and Vercel redeploys.
+Personal site. Next.js 15, TypeScript, Tailwind, three.js. Fully static: no database, no CMS. Content lives in this repository, so editing the site means committing to GitHub, and Vercel redeploys.
 
 ## Editing content
 

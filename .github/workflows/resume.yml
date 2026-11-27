@@ -1,8 +1,10 @@
 name: Build resume
 
 # Compiles resume/resume.tex and publishes the PDF the site serves at /resume.
+# Runs on main only, so the PDF has a single author and branches never conflict on it.
 on:
   push:
+    branches: [main]
     paths:
       - 'resume/**'
   workflow_dispatch:

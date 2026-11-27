@@ -49,7 +49,7 @@ export default async function Home() {
         <section aria-labelledby="hero-h" className="page pb-16 pt-6 md:pt-10">
           <div className="grid items-stretch gap-10 md:grid-cols-[1.2fr_1fr] md:gap-12">
             <div className="flex flex-col justify-center gap-7">
-              <p className="eyebrow rise text-blue">{site.role} · Istanbul · Open to relocating</p>
+              <p className="eyebrow rise text-blue">{site.role} · Istanbul</p>
               <h1
                 id="hero-h"
                 className="rise rise-2 font-display text-[44px] font-bold leading-[0.98] tracking-[-0.04em] sm:text-[60px] lg:text-[72px]"
