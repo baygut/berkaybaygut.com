@@ -4,7 +4,7 @@ export const site = {
   name: 'Berkay Baygut',
   role: 'Frontend engineer',
   location: 'Istanbul, Turkey',
-  relocation: 'Open to relocating. Needs visa sponsorship for the UK and EU.',
+  relocation: 'Open to relocating.',
   url: 'https://berkaybaygut.com',
   email: 'berkaybaygut@gmail.com',
   links: {
