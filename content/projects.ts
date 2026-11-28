@@ -52,7 +52,7 @@ export const featured: Project[] = [
     name: 'O wu? Bu wu?',
     kicker: 'Next.js · Django · Cloud Run',
     description: 'Live quiz platform that handled 50K+ concurrent requests on GCP Cloud Run.',
-    href: 'https://owubuwu.com',
+    href: 'https://owubuwu-archive.vercel.app',
     accent: 'red',
     wide: true,
   },
