@@ -137,28 +137,6 @@ export const archive: WorkProject[] = [
     ],
   },
   {
-    slug: 'owubuwu',
-    name: 'O wu? Bu wu?',
-    category: 'Web',
-    context: 'Live quiz game',
-    summary:
-      'A fast-paced elimination quiz in a "this or that" format. Handled 50K+ concurrent requests on GCP Cloud Run.',
-    points: [
-      'Led the system architecture and database schema for real-time gameplay.',
-      'Built the gameplay flows with WebSockets for live updates and Redux Toolkit for state.',
-      'Responsive UI in Tailwind CSS.',
-    ],
-    tags: ['Next.js', 'Django', 'WebSocket', 'Redux Toolkit', 'Tailwind'],
-    links: [{ label: 'Play the archive', href: 'https://owubuwu-archive.vercel.app' }],
-    images: [
-      { src: '/work/owubuwu/1.webp', width: 500, height: 500 },
-      { src: '/work/owubuwu/2.webp', width: 1200, height: 615 },
-      { src: '/work/owubuwu/3.webp', width: 1200, height: 665 },
-      { src: '/work/owubuwu/4.webp', width: 1200, height: 750 },
-      { src: '/work/owubuwu/5.webp', width: 1200, height: 663 },
-    ],
-  },
-  {
     slug: 'fainera',
     name: 'FainEra',
     category: 'Web',
@@ -174,23 +152,6 @@ export const archive: WorkProject[] = [
       { src: '/work/fainera/3.webp', width: 1200, height: 665 },
       { src: '/work/fainera/4.webp', width: 1200, height: 663 },
       { src: '/work/fainera/5.webp', width: 1200, height: 667 },
-    ],
-  },
-  {
-    slug: 'troof-agency',
-    name: 'TROOF Agency',
-    category: 'Web',
-    context: 'Agency site',
-    summary:
-      "A modern landing page for a creative agency's branding and strategy services: clean typography, smooth transitions and a bold hero.",
-    points: [],
-    tags: ['Next.js', 'Tailwind', 'Framer Motion'],
-    links: [{ label: 'Live', href: 'https://troofagency.com' }],
-    images: [
-      { src: '/work/troof-agency/1.webp', width: 800, height: 754 },
-      { src: '/work/troof-agency/2.webp', width: 1200, height: 694 },
-      { src: '/work/troof-agency/3.webp', width: 1200, height: 790 },
-      { src: '/work/troof-agency/4.webp', width: 1200, height: 680 },
     ],
   },
   {
