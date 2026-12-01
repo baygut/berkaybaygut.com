@@ -7,6 +7,7 @@ import SiteHeader from '@/components/SiteHeader';
 import StatueStage from '@/components/statue/StatueStage';
 import { experience } from '@/content/experience';
 import { tools } from '@/content/playground';
+import { archive, workCategories } from '@/content/archive';
 import { featured, more, type Accent } from '@/content/projects';
 import { about, proof, site } from '@/content/site';
 import { formatDate, getPosts } from '@/lib/blog';
@@ -226,6 +227,30 @@ export default async function Home() {
               </div>
             </li>
           </ul>
+          <div className="mt-6 flex flex-col gap-5 border-2 border-ink bg-ink p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
+            <div>
+              <p className="font-display text-2xl font-bold tracking-[-0.02em] sm:text-3xl">
+                {archive.length} more projects
+              </p>
+              <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[15px] text-[#BDBDBD]">
+                {workCategories.map((c) => (
+                  <Link
+                    key={c}
+                    href={`/work#${c.toLowerCase()}`}
+                    className="underline-offset-4 hover:text-white hover:underline"
+                  >
+                    {c}{' '}
+                    <span className="text-yellow">
+                      {archive.filter((p) => p.category === c).length}
+                    </span>
+                  </Link>
+                ))}
+              </p>
+            </div>
+            <Link href="/work" className="btn lift self-start bg-yellow text-ink sm:self-auto">
+              More work <span aria-hidden="true">→</span>
+            </Link>
+          </div>
         </section>
 
         {/* Playground */}
