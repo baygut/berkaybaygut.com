@@ -5,6 +5,7 @@ import SiteHeader from '@/components/SiteHeader';
 import { site } from '@/content/site';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/resume' },
   title: 'Resume',
   description: `${site.name}'s resume: ${site.description}`,
 };

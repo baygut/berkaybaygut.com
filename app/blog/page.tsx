@@ -6,6 +6,7 @@ import SiteHeader from '@/components/SiteHeader';
 import { formatDate, getPosts } from '@/lib/blog';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/blog' },
   title: 'Writing',
   description: 'Notes and monthly recaps by Berkay Baygut.',
 };

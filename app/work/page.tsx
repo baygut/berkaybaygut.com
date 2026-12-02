@@ -7,6 +7,7 @@ import WorkBrowser from '@/components/work/WorkBrowser';
 import { archive, workCategories } from '@/content/archive';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/work' },
   title: 'Work',
   description:
     'Mobile, web and other projects by Berkay Baygut: banking apps, games, chatbots, computer vision and more.',

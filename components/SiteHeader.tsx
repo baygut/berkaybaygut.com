@@ -5,6 +5,7 @@ import { Logo } from './Shape';
 const nav = [
   { href: '/#experience', label: 'Experience' },
   { href: '/#work', label: 'Work' },
+  { href: '/work', label: 'Projects' },
   { href: '/#about', label: 'About' },
   { href: '/blog', label: 'Writing' },
 ];

@@ -8,6 +8,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // One canonical host: www.berkaybaygut.com -> berkaybaygut.com
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www.berkaybaygut.com' }],
+        destination: 'https://berkaybaygut.com/:path*',
+        permanent: true,
+      },
       { source: '/cv', destination: '/resume', permanent: false },
       { source: '/tools', destination: '/#playground', permanent: false },
       { source: '/admin/:path*', destination: '/', permanent: false },
