@@ -12,6 +12,8 @@ import { featured, more, type Accent } from '@/content/projects';
 import { about, proof, site } from '@/content/site';
 import { formatDate, getPosts } from '@/lib/blog';
 
+export const metadata = { alternates: { canonical: '/' } };
+
 const accentClass: Record<Accent, { card: string; kicker: string; body: string }> = {
   ink: { card: 'bg-ink text-white', kicker: 'text-yellow', body: 'text-[#DDDDDD]' },
   blue: { card: 'bg-blue text-white', kicker: 'text-white', body: 'text-white' },

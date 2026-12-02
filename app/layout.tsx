@@ -30,10 +30,52 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#F5F3EE' };
 
+// Structured data: tells search engines this site, LinkedIn and GitHub are one person.
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Person',
+      '@id': `${site.url}/#person`,
+      name: site.name,
+      url: site.url,
+      jobTitle: 'Software Engineer',
+      worksFor: { '@type': 'Organization', name: 'Keymate', url: 'https://keymate.io' },
+      alumniOf: { '@type': 'CollegeOrUniversity', name: 'Gebze Technical University' },
+      homeLocation: { '@type': 'Place', name: site.location },
+      email: `mailto:${site.email}`,
+      image: `${site.url}/statue-poster.webp`,
+      sameAs: [site.links.linkedin, site.links.github],
+      knowsAbout: [
+        'React',
+        'TypeScript',
+        'Next.js',
+        'React Native',
+        'Java',
+        'Quarkus',
+        'Keycloak',
+        'Kafka',
+        'Kubernetes',
+      ],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${site.url}/#website`,
+      url: site.url,
+      name: site.name,
+      publisher: { '@id': `${site.url}/#person` },
+    },
+  ],
+};
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${inter.variable} ${display.variable}`}>
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
         <a
           href="#main"
           className="sr-only z-50 bg-ink px-4 py-3 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
