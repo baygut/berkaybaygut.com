@@ -26,6 +26,9 @@ export const metadata: Metadata = {
     type: 'website',
   },
   twitter: { card: 'summary_large_image' },
+  // AdSense site verification: the account's ads run on takas.berkaybaygut.com, which AdSense
+  // approves through this root domain. No ads are shown on this site.
+  other: { 'google-adsense-account': 'ca-pub-1017605369698581' },
 };
 
 export const viewport: Viewport = { themeColor: '#F5F3EE' };
